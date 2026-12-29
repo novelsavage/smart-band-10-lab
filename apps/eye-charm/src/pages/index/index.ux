@@ -196,8 +196,11 @@ var S = {
   orient: 0,     // 0=Portrait, 1=Landscape
   stayOn: false,
 
-  // Coarse 5Hz smoothed IMU tilt
+  // Smooth low-pass IMU (sampled via proven "game" mode, pushed to UI only every 170ms!)
   ax: 0, ay: 0, az: 9.8,
+  fAx: 0, fAy: 0,
+  accLive: false,
+  accErr: "",
   prevMag: 9.8,
   imuU: 0, imuV: 0,
 
@@ -491,31 +494,44 @@ export default {
     }
   },
 
-  // --- COARSE 5Hz ACCELEROMETER ("normal" = ~200ms) ---
-  // Super light on CPU; LVGL native 60fps transition smoothly fills all frames between!
+  // --- Proven "game" IMU with ultra-cheap LP filter (ZERO DOM writes inside callback!) ---
   startSensor() {
     var self = this
-    try {
-      sensor.subscribeAccelerometer({
-        interval: "normal",
-        callback: function (ret) {
-          self.onAccel(ret)
-        }
-      })
-    } catch (e) {}
+    var trySub = function (mode, nextMode) {
+      try {
+        sensor.subscribeAccelerometer({
+          interval: mode,
+          callback: function (ret) {
+            self.onAccel(ret)
+          },
+          fail: function (data, code) {
+            S.accErr = mode + ":" + code
+            if (nextMode) trySub(nextMode, null)
+          }
+        })
+      } catch (e) {
+        S.accErr = "EX"
+      }
+    }
+    trySub("game", "ui")
   },
 
   onAccel(ret) {
+    // Runs lightweight math ONLY (no ViewModel/DOM writes -> zero lag!)
     var ax = Number(ret.x) || 0
     var ay = Number(ret.y) || 0
     var az = Number(ret.z) || 0
+    S.accLive = true
     S.ax = ax; S.ay = ay; S.az = az
+    // Smooth low-pass filter on raw accel
+    S.fAx = S.fAx * 0.78 + ax * 0.22
+    S.fAy = S.fAy * 0.78 + ay * 0.22
 
     var mag = Math.sqrt(ax * ax + ay * ay + az * az)
     var dMag = Math.abs(mag - S.prevMag)
     S.prevMag = mag
 
-    // Strict multi-shake detector (3-4 strong shakes in a row only!)
+    // Strict multi-shake detector (requires 3-4 vigorous shakes in a row)
     var now = Date.now()
     if ((mag > 24.5 || dMag > 14.5) && (now - S.lastSpikeMs > 160)) {
       S.lastSpikeMs = now
@@ -523,24 +539,8 @@ export default {
       if (S.shakeEnergy >= 1.0 && S.mood !== "dizzy") {
         S.shakeEnergy = 0
         this.enterDizzy()
-        return
       }
     }
-
-    // Coarse low-pass target for native 60fps spacer easing
-    var rawU, rawV
-    if (S.orient === 0) {
-      rawU = clamp(-ax / 4.2, -1.0, 1.0)
-      rawV = clamp(ay / 4.2, -1.0, 1.0)
-    } else {
-      rawU = clamp(ay / 4.2, -1.0, 1.0)
-      rawV = clamp(ax / 4.2, -1.0, 1.0)
-    }
-    S.imuU = S.imuU * 0.35 + rawU * 0.65
-    S.imuV = S.imuV * 0.35 + rawV * 0.65
-
-    // Push updated target immediately -> LVGL glides to it at 60fps!
-    this.renderNow()
   },
 
   startBatteryPoll() {
@@ -563,19 +563,31 @@ export default {
     S.battTimer = setInterval(poll, 7000)
   },
 
-  // --- Low-frequency Autonomous Brain (260ms = <4Hz! Almost ZERO CPU!) ---
+  // --- Paced 170ms (~5.8Hz) Brain & IMU Push (synced with 160ms LVGL 60fps transition!) ---
   startBrainLoop() {
     var self = this
     if (S.brainTimer) clearInterval(S.brainTimer)
     S.brainTimer = setInterval(function () {
       if (!S.alive) return
       self.brainStep()
-    }, 260)
+    }, 170)
   },
 
   brainStep() {
     var now = Date.now()
-    S.shakeEnergy = Math.max(0, S.shakeEnergy - 0.14)
+    S.shakeEnergy = Math.max(0, S.shakeEnergy - 0.10)
+
+    // Map smoothed accelerometer into face U/V (exaggerated response: 4.5 m/s^2 = full travel!)
+    var rawU, rawV
+    if (S.orient === 0) {
+      rawU = clamp(-S.fAx / 4.2, -1.1, 1.1)
+      rawV = clamp(S.fAy / 4.2, -1.1, 1.1)
+    } else {
+      rawU = clamp(S.fAy / 4.2, -1.1, 1.1)
+      rawV = clamp(S.fAx / 4.2, -1.1, 1.1)
+    }
+    S.imuU = rawU
+    S.imuV = rawV
 
     // Check mood expiry
     if (S.charging) {
@@ -587,23 +599,29 @@ export default {
       S.moodEndMs = 0
     }
 
-    // Crisp RoboEyes Saccade & Fixation rhythm (hold -> dart to new gaze -> hold!)
-    S.gazeHoldLeft -= 0.26
-    if (S.gazeHoldLeft <= 0 && S.mood !== "angry") {
-      S.gazeHoldLeft = 1.0 + Math.random() * 1.9
-      var r = Math.random()
-      if (S.charging) {
-        S.gazeU = 0; S.gazeV = 0.85
-      } else if (r < 0.30) {
-        S.gazeU = 0; S.gazeV = 0
-      } else if (r < 0.72) {
-        // Classic cute side glance (triggers RoboEyes 'curious' outer-eye expansion!)
-        S.gazeU = Math.random() < 0.5 ? -0.95 : 0.95
-        S.gazeV = (Math.random() - 0.5) * 0.6
-      } else {
-        // Up/down curious glance
-        S.gazeU = (Math.random() - 0.5) * 1.4
-        S.gazeV = Math.random() < 0.5 ? -0.85 : 0.85
+    // When tilted clearly, let tilt dominate 100% so IMU response feels unmistakable!
+    var isTilted = (Math.abs(rawU) > 0.28 || Math.abs(rawV) > 0.28)
+    if (isTilted && S.mood !== "angry") {
+      S.gazeU *= 0.45
+      S.gazeV *= 0.45
+      S.gazeHoldLeft = 0.9
+    } else {
+      // Crisp RoboEyes Saccade & Fixation when held mostly level
+      S.gazeHoldLeft -= 0.17
+      if (S.gazeHoldLeft <= 0 && S.mood !== "angry") {
+        S.gazeHoldLeft = 1.0 + Math.random() * 1.9
+        var r = Math.random()
+        if (S.charging) {
+          S.gazeU = 0; S.gazeV = 0.85
+        } else if (r < 0.30) {
+          S.gazeU = 0; S.gazeV = 0
+        } else if (r < 0.72) {
+          S.gazeU = Math.random() < 0.5 ? -0.95 : 0.95
+          S.gazeV = (Math.random() - 0.5) * 0.6
+        } else {
+          S.gazeU = (Math.random() - 0.5) * 1.4
+          S.gazeV = Math.random() < 0.5 ? -0.85 : 0.85
+        }
       }
     }
 
@@ -771,19 +789,17 @@ export default {
     var isKey  = (S.skin === 2)
     var d = this.getBaseEyeDims()
 
-    // Combined target gaze + coarse IMU tilt + macro jolt (BIG expressive travel!)
-    var totU = clamp(S.gazeU * 0.65 + S.imuU * 0.95, -1.2, 1.2)
-    var totV = clamp(S.gazeV * 0.65 + S.imuV * 0.95, -1.2, 1.2)
+    // Combined target gaze + smoothed IMU tilt + macro jolt (BIG expressive travel!)
+    var totU = clamp(S.gazeU * 0.65 + S.imuU * 1.15, -1.25, 1.25)
+    var totV = clamp(S.gazeV * 0.65 + S.imuV * 1.15, -1.25, 1.25)
 
     var pX, pY
     if (!isLand) {
-      // Portrait: boxW=152 in 212 (padX: 2..58), boxH=132 in 520 (padY: 112..282)
-      pX = Math.round(clamp(30 + totU * 26 + S.joltU, 2, 58))
-      pY = Math.round(clamp(196 + totV * 78 + S.joltV, 108, 286))
+      pX = Math.round(clamp(30 + totU * 28 + S.joltU, 2, 58))
+      pY = Math.round(clamp(196 + totV * 86 + S.joltV, 96, 296))
     } else {
-      // Landscape: boxW=136 in 212 (padX: 8..68), boxH=196 in 520 (padY: 64..260 -> huge wide swing!)
-      pX = Math.round(clamp(38 - totV * 28 - S.joltV, 6, 70))
-      pY = Math.round(clamp(162 + totU * 88 + S.joltU, 62, 262))
+      pX = Math.round(clamp(38 - totV * 30 - S.joltV, 4, 72))
+      pY = Math.round(clamp(162 + totU * 96 + S.joltU, 52, 272))
     }
     setIf(this, "padX", pX)
     setIf(this, "padY", pY)
@@ -856,8 +872,9 @@ export default {
     }
 
     if (this.showHud) {
-      var nm = isRobo ? "RoboEye" : (isDesk ? "DeskBot" : "Keychain")
-      setIf(this, "hudStatus", nm + " · " + S.mood.toUpperCase())
+      var nm = isRobo ? "Robo" : (isDesk ? "Desk" : "Keych")
+      var accInfo = S.accLive ? (" X:" + S.fAx.toFixed(1) + " Y:" + S.fAy.toFixed(1)) : (" " + (S.accErr || "WAIT"))
+      setIf(this, "hudStatus", nm + accInfo)
     }
   }
 }
@@ -877,11 +894,11 @@ export default {
   flex-direction: column;
 }
 
-/* Native C-level 60fps easing spacers! */
+/* Native C-level 60fps easing spacers (160ms synced to 170ms push = zero cancel!) */
 .sp-y {
   width: 212px;
   transition-property: height;
-  transition-duration: 180ms;
+  transition-duration: 160ms;
   transition-timing-function: ease-out;
 }
 
@@ -894,7 +911,7 @@ export default {
 .sp-x {
   height: 10px;
   transition-property: width;
-  transition-duration: 180ms;
+  transition-duration: 160ms;
   transition-timing-function: ease-out;
 }
 
