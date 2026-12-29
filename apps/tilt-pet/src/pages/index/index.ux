@@ -1,0 +1,301 @@
+<template>
+  <div class="page">
+    <div class="hud">
+      <text class="title">TILT PET</text>
+      <text class="status">{{ sensorStatus }}</text>
+      <text class="coords">{{ coordText }}</text>
+    </div>
+
+    <div class="arena" onclick="petTap">
+      <div
+        class="pet"
+        style="left: {{ petX }}px; top: {{ petY }}px; background-color: {{ petColor }};"
+      >
+        <text class="face">{{ face }}</text>
+      </div>
+      <text class="mood">{{ moodText }}</text>
+    </div>
+
+    <div class="controls">
+      <div class="btn btn-vibe" onclick="testVibe">
+        <text class="btn-text">VIBE</text>
+      </div>
+      <div class="btn btn-exit" onclick="exitApp">
+        <text class="btn-text">EXIT</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import app from "@system.app"
+import sensor from "@system.sensor"
+import vibrator from "@system.vibrator"
+
+var ARENA_W = 192
+var ARENA_H = 290
+var PET_SIZE = 68
+var MAX_X = ARENA_W - PET_SIZE
+var MAX_Y = ARENA_H - PET_SIZE
+
+export default {
+  private: {
+    petX: 62,
+    petY: 110,
+    vx: 0,
+    vy: 0,
+    face: "^_^",
+    petColor: "#7c4dff",
+    moodText: "Tilt or tap!",
+    sensorStatus: "ACC: INIT",
+    coordText: "X:0.0 Y:0.0 Z:0.0",
+    lastVibeMs: 0,
+    moodTimer: null
+  },
+
+  onInit() {
+    this.startSensor()
+  },
+
+  onDestroy() {
+    this.stopSensor()
+  },
+
+  onBackPress() {
+    this.stopSensor()
+    return false
+  },
+
+  startSensor() {
+    var self = this
+    try {
+      sensor.subscribeAccelerometer({
+        interval: "game",
+        callback: function (ret) {
+          self.onAccel(ret)
+        },
+        fail: function (data, code) {
+          self.sensorStatus = "ACC ERR " + code
+        }
+      })
+      this.sensorStatus = "ACC: LIVE"
+    } catch (e) {
+      this.sensorStatus = "ACC EXCEPTION"
+    }
+  },
+
+  stopSensor() {
+    try {
+      sensor.unsubscribeAccelerometer()
+    } catch (e) {
+      // ignore
+    }
+    if (this.moodTimer) {
+      clearTimeout(this.moodTimer)
+      this.moodTimer = null
+    }
+  },
+
+  onAccel(ret) {
+    var ax = Number(ret.x) || 0
+    var ay = Number(ret.y) || 0
+    var az = Number(ret.z) || 0
+
+    this.coordText =
+      "X:" + ax.toFixed(1) + " Y:" + ay.toFixed(1) + " Z:" + az.toFixed(1)
+
+    // Simple 2D tilt physics (screen X/Y mapped from accelerometer)
+    this.vx = (this.vx - ax * 1.4) * 0.84
+    this.vy = (this.vy + ay * 1.4) * 0.84
+
+    var nx = this.petX + this.vx
+    var ny = this.petY + this.vy
+    var hitWall = false
+
+    if (nx < 0) {
+      nx = 0
+      if (Math.abs(this.vx) > 5) hitWall = true
+      this.vx = -this.vx * 0.55
+    } else if (nx > MAX_X) {
+      nx = MAX_X
+      if (Math.abs(this.vx) > 5) hitWall = true
+      this.vx = -this.vx * 0.55
+    }
+
+    if (ny < 0) {
+      ny = 0
+      if (Math.abs(this.vy) > 5) hitWall = true
+      this.vy = -this.vy * 0.55
+    } else if (ny > MAX_Y) {
+      ny = MAX_Y
+      if (Math.abs(this.vy) > 5) hitWall = true
+      this.vy = -this.vy * 0.55
+    }
+
+    this.petX = Math.round(nx)
+    this.petY = Math.round(ny)
+
+    var mag = Math.sqrt(ax * ax + ay * ay + az * az)
+    if (mag > 18.0) {
+      this.setMood(">_<", "#ff5252", "Whoa!! Shake!", true)
+    } else if (hitWall) {
+      this.setMood("o_o", "#ffab40", "Bonk!", true)
+    }
+  },
+
+  setMood(face, color, text, shouldVibe) {
+    var self = this
+    this.face = face
+    this.petColor = color
+    this.moodText = text
+
+    if (shouldVibe) {
+      this.vibeShort()
+    }
+
+    if (this.moodTimer) {
+      clearTimeout(this.moodTimer)
+    }
+    this.moodTimer = setTimeout(function () {
+      self.face = "^_^"
+      self.petColor = "#7c4dff"
+      self.moodText = "Tilt or tap!"
+    }, 1100)
+  },
+
+  vibeShort() {
+    var now = Date.now()
+    if (now - this.lastVibeMs < 350) {
+      return
+    }
+    this.lastVibeMs = now
+    try {
+      vibrator.vibrate({ mode: "short" })
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  petTap() {
+    this.setMood("^v^", "#00e676", "Happy!", true)
+  },
+
+  testVibe() {
+    this.lastVibeMs = 0
+    this.vibeShort()
+    this.moodText = "Vibe sent!"
+  },
+
+  exitApp() {
+    this.stopSensor()
+    try {
+      app.terminate()
+    } catch (e) {
+      // fallback if terminate is unavailable
+      this.moodText = "Swipe back"
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #0b0c18;
+  padding-top: 38px;
+  padding-bottom: 42px;
+}
+
+.hud {
+  width: 192px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.status {
+  font-size: 13px;
+  color: #69f0ae;
+  margin-top: 2px;
+}
+
+.coords {
+  font-size: 12px;
+  color: #9fa8da;
+  margin-top: 2px;
+}
+
+.arena {
+  width: 192px;
+  height: 290px;
+  border-radius: 24px;
+  background-color: #16182c;
+  border-width: 2px;
+  border-color: #2e3259;
+  position: relative;
+}
+
+.pet {
+  width: 68px;
+  height: 68px;
+  border-radius: 34px;
+  position: absolute;
+  justify-content: center;
+  align-items: center;
+}
+
+.face {
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+}
+
+.mood {
+  position: absolute;
+  left: 0px;
+  bottom: 10px;
+  width: 192px;
+  font-size: 14px;
+  color: #c5cae9;
+  text-align: center;
+}
+
+.controls {
+  width: 192px;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.btn {
+  width: 90px;
+  height: 48px;
+  border-radius: 24px;
+  justify-content: center;
+  align-items: center;
+}
+
+.btn-vibe {
+  background-color: #2962ff;
+}
+
+.btn-exit {
+  background-color: #d50000;
+}
+
+.btn-text {
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+}
+</style>

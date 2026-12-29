@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.log("TiltPet created")
+  },
+  onDestroy() {
+    console.log("TiltPet destroyed")
+  }
+}
+</script>
