@@ -171,17 +171,21 @@ var S = {
   orient: 0,     // 0=Portrait, 1=Landscape
   stayOn: false,
 
-  // Filtered IMU & Gaze (all collapse into just rigX, rigY!)
+  // Filtered IMU & Gaze + Expressive Bounce Physics (all collapse into rigX, rigY!)
   ax: 0, ay: 0, az: 9.8,
   prevMag: 9.8,
   imuX: 0, imuY: 0,
   gx: 0, gy: 0,
   targetGx: 0, targetGy: 0,
-  gazeHold: 1.5,
+  gazeHold: 1.2,
+  bounceU: 0, bounceVu: 0,
+  bounceV: 0, bounceVv: 0,
 
-  // ALife states
+  // ALife states (strict multi-shake accumulator to prevent accidental dizzy!)
   mood: "normal",
   moodLeft: 0,
+  shakeEnergy: 0,
+  lastSpikeMs: 0,
   dizziness: 0,
   pokeBurst: 0,
   lastPokeT: -10,
@@ -501,13 +505,24 @@ export default {
     var dMag = Math.abs(mag - S.prevMag)
     S.prevMag = mag
 
-    if (mag > 18.0 || dMag > 9.0) {
-      S.dizziness = clamp(S.dizziness + 0.55, 0, 1.0)
-      if (S.dizziness > 0.45 && S.mood !== "dizzy") {
+    // Require repeated strong shakes (3-4 vigorous shakes in a row) to trigger dizzy!
+    var now = Date.now()
+    if ((mag > 24.0 || dMag > 14.5) && (now - S.lastSpikeMs > 140)) {
+      S.lastSpikeMs = now
+      S.shakeEnergy = clamp(S.shakeEnergy + 0.34, 0, 1.4)
+      // Give a lively jolt even before dizzy triggers
+      S.bounceVu += (ax >= 0 ? -180 : 180)
+      S.bounceVv += (ay >= 0 ? 180 : -180)
+      if (S.shakeEnergy >= 0.98 && S.mood !== "dizzy") {
+        S.dizziness = 1.0
+        S.shakeEnergy = 0
         S.mood = "dizzy"
-        S.moodLeft = 3.6
+        S.moodLeft = 2.8
         this.playVibePattern([0, 100, 230])
       }
+    } else if (dMag > 3.2 && dMag < 12.0) {
+      // Lively walking / wrist-flick bounce impulse!
+      S.bounceVv += clamp(dMag * 28, 60, 220)
     }
   },
 
@@ -531,12 +546,14 @@ export default {
     if (S.vibeTimers.length > 16) S.vibeTimers.splice(0, 8)
   },
 
-  // --- Touch Actions ---
+  // --- Touch Actions (with big expressive spring bounce!) ---
   onPetTap() {
     if (this.showHud) { this.hideHud(); return }
     S.sneezeT = -1
+    S.bounceVv -= 260 // Happy upward hop!
     if (S.dizziness > 0.25) {
       S.dizziness = 0
+      S.shakeEnergy = 0
       S.mood = "love"
       S.moodLeft = 2.4
       this.playVibePattern([0, 110, 220])
@@ -545,7 +562,7 @@ export default {
     S.pokeBurst = 0
     S.mood = Math.random() < 0.45 ? "love" : "happy"
     S.moodLeft = 2.4
-    S.targetGx = 0; S.targetGy = -0.25; S.gazeHold = 1.5
+    S.targetGx = 0; S.targetGy = -0.35; S.gazeHold = 1.5
     this.playVibePattern([0, 95, 200])
   },
 
@@ -559,16 +576,21 @@ export default {
     if (S.pokeBurst <= 2) {
       S.mood = "surprised"
       S.moodLeft = 1.4
+      S.bounceVv -= 320 // Big startled jump!
       this.vibeOnce()
     } else if (S.pokeBurst <= 4) {
       S.mood = "laugh"
       S.moodLeft = 1.6
+      S.bounceVu += (S.pokeBurst % 2 === 0 ? 240 : -240)
+      S.bounceVv -= 240
       this.playVibePattern([0, 85])
     } else {
       S.mood = "angry"
       S.moodLeft = 2.8
-      S.targetGx = Math.random() < 0.5 ? -0.95 : 0.95
-      S.targetGy = -0.2
+      var away = Math.random() < 0.5 ? -1.0 : 1.0
+      S.targetGx = away
+      S.targetGy = -0.35
+      S.bounceVu += away * 280 // Snappy turn-away jolt!
       S.gazeHold = 2.4
       this.playVibePattern([0, 125])
     }
@@ -642,15 +664,19 @@ export default {
     if (dt <= 0 || dt > 0.15) dt = 0.065
     S.t += dt
 
-    // Homeostasis decay
-    var isCalm = Math.abs(S.ax) < 2.6 && Math.abs(S.ay) < 2.6
-    S.dizziness = Math.max(0, S.dizziness - dt * (isCalm ? 0.28 : 0.12))
+    // Homeostasis & shake energy decay
+    var isCalm = Math.abs(S.ax) < 2.8 && Math.abs(S.ay) < 2.8
+    S.shakeEnergy = Math.max(0, S.shakeEnergy - dt * 0.52)
+    S.dizziness = Math.max(0, S.dizziness - dt * (isCalm ? 0.55 : 0.25))
 
     if (S.sneezeT >= 0) {
+      var prevSn = S.sneezeT
       S.sneezeT += dt
-      if (S.sneezeT < 0.9) { S.mood = "sneezeA"; S.targetGx = 0; S.targetGy = 0.3 }
-      else if (S.sneezeT < 1.8) S.mood = "sneezeB"
-      else if (S.sneezeT < 2.5) S.mood = "happy"
+      if (S.sneezeT < 0.9) { S.mood = "sneezeA"; S.targetGx = 0; S.targetGy = 0.55 }
+      else if (S.sneezeT < 1.8) {
+        if (prevSn < 0.9) S.bounceVv += 380 // Explosive sneeze recoil!
+        S.mood = "sneezeB"
+      } else if (S.sneezeT < 2.5) S.mood = "happy"
       else { S.sneezeT = -1; S.mood = "normal" }
     } else if (S.charging) {
       S.chargeSec += dt
@@ -662,13 +688,13 @@ export default {
       if (S.moodLeft <= 0) S.mood = "normal"
     }
 
-    // Autonomous Saccades
+    // Autonomous Saccades (bigger, livelier glances!)
     S.gazeHold -= dt
     if (S.gazeHold <= 0 && S.sneezeT < 0) {
-      S.gazeHold = 0.9 + Math.random() * 1.9
-      if (S.mood === "charging") { S.targetGx = 0; S.targetGy = 0.7 }
-      else if (Math.random() < 0.38) { S.targetGx = 0; S.targetGy = 0 }
-      else { S.targetGx = (Math.random() * 2 - 1) * 0.85; S.targetGy = (Math.random() * 2 - 1) * 0.6 }
+      S.gazeHold = 0.75 + Math.random() * 1.45
+      if (S.mood === "charging") { S.targetGx = 0; S.targetGy = 0.85 }
+      else if (Math.random() < 0.32) { S.targetGx = 0; S.targetGy = 0 }
+      else { S.targetGx = (Math.random() * 2 - 1) * 1.05; S.targetGy = (Math.random() * 2 - 1) * 0.95 }
     }
 
     // Blink clock (asymmetric)
@@ -679,39 +705,52 @@ export default {
         if (S.blinkPhase >= 1) {
           S.blinkPhase = -1
           if (S.doubleBlink) { S.doubleBlink = false; S.blinkTimer = 0.16 }
-          else S.blinkTimer = 2.0 + Math.random() * 3.4
+          else S.blinkTimer = 1.8 + Math.random() * 3.0
         }
       } else {
         S.blinkTimer -= dt
         if (S.blinkTimer <= 0) {
           S.blinkPhase = 0
-          S.doubleBlink = Math.random() < 0.14
+          S.doubleBlink = Math.random() < 0.15
         }
       }
     } else S.blinkPhase = -1
 
-    // Smooth exponential smoothing (even lighter than 2nd-order spring & super silky at 15fps!)
+    // Big expressive tilt response + springy bounce physics!
     var rawGx, rawGy
     if (S.orient === 0) {
-      rawGx = clamp(-S.ax / 7.5, -1, 1)
-      rawGy = clamp(S.ay / 7.5, -1, 1)
+      rawGx = clamp(-S.ax / 4.6, -1.25, 1.25)
+      rawGy = clamp(S.ay / 4.6, -1.25, 1.25)
     } else {
-      rawGx = clamp(S.ay / 7.5, -1, 1)
-      rawGy = clamp(S.ax / 7.5, -1, 1)
+      rawGx = clamp(S.ay / 4.6, -1.25, 1.25)
+      rawGy = clamp(S.ax / 4.6, -1.25, 1.25)
     }
-    S.imuX += (rawGx - S.imuX) * 0.32
-    S.imuY += (rawGy - S.imuY) * 0.32
-    S.gx += (S.targetGx - S.gx) * 0.25
-    S.gy += (S.targetGy - S.gy) * 0.25
+    S.imuX += (rawGx - S.imuX) * 0.42
+    S.imuY += (rawGy - S.imuY) * 0.42
+    S.gx += (S.targetGx - S.gx) * 0.34
+    S.gy += (S.targetGy - S.gy) * 0.34
 
-    // 1. Update SINGLE rigX, rigY (quantized to 2px to skip tiny micro-updates!)
+    // Elastic spring bounce for taps/walking/sneeze (k=140, c=9 -> lively boing!)
+    S.bounceVu += (-S.bounceU * 140 - S.bounceVu * 9.0) * dt
+    S.bounceU += S.bounceVu * dt
+    S.bounceVv += (-S.bounceV * 140 - S.bounceVv * 9.0) * dt
+    S.bounceV += S.bounceVv * dt
+    S.bounceU = clamp(S.bounceU, -36, 36)
+    S.bounceV = clamp(S.bounceV, -48, 48)
+
+    // 1. Update SINGLE rigX, rigY with BIG exaggerated motion range!
     var isLand = (S.orient === 1)
     var isKey = (S.skin === 1)
-    var fU = clamp(S.gx + S.imuX * 0.9, -1.1, 1.1) * (isLand ? 48 : 22)
-    var fV = clamp(S.gy + S.imuY * 0.9, -1.1, 1.1) * (isLand ? 18 : 42) + Math.sin(S.t * 2.0) * 3.0
+    var swayU = Math.sin(S.t * 1.9) * (isLand ? 10 : 5)
+    var breathV = Math.sin(S.t * 2.6) * (isLand ? 7 : 10)
+    var dizzyWobbleU = S.mood === "dizzy" ? Math.cos(S.t * 14) * 14 : 0
+    var dizzyWobbleV = S.mood === "dizzy" ? Math.sin(S.t * 14) * 14 : 0
 
-    var targetRigX = isLand ? (-fV) : fU
-    var targetRigY = isLand ? (130 + fU) : (120 + fV)
+    var fU = clamp(S.gx * 0.7 + S.imuX * 1.0, -1.35, 1.35) * (isLand ? 92 : 34) + swayU + S.bounceU + dizzyWobbleU
+    var fV = clamp(S.gy * 0.7 + S.imuY * 1.0, -1.35, 1.35) * (isLand ? 32 : 88) + breathV + S.bounceV + dizzyWobbleV
+
+    var targetRigX = isLand ? clamp(-fV, -42, 42) : clamp(fU, -38, 38)
+    var targetRigY = isLand ? clamp(130 + fU, 26, 234) : clamp(120 + fV, 24, 218)
     setIf(this, "rigX", Math.round(targetRigX / 2) * 2)
     setIf(this, "rigY", Math.round(targetRigY / 2) * 2)
 
