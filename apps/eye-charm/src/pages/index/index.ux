@@ -1,6 +1,8 @@
 <template>
   <div class="root">
-    <!-- ULTRA-SAFE FLAT LAYOUT (Zero CSS transitions, single setTimeout loop, TiltPet-proven!) -->
+    <!-- styleの変数が1つ変わるとその要素のstyle全体が再解析される。
+         毎フレーム動かすのは .rig の left/top だけにし、中身は表情が変わった時だけ更新する。
+         CSS transition と left/top の高頻度更新は併用しない（v1.1.2 で実機がフリーズ）。 -->
 
     <!-- DeskBot LED Dot -->
     <div
@@ -9,7 +11,8 @@
       style="left: {{ ledX }}px; top: {{ ledY }}px; width: 10px; height: 10px; border-radius: 5px; background-color: {{ ledColor }};"
     ></div>
 
-    <!-- Left Eye (Directly on .root, fixed border-radius) -->
+    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }}" style="left: {{ rigX }}px; top: {{ rigY }}px;">
+    <!-- Left Eye -->
     <div
       show="{{ showBaseEyes }}"
       class="abs"
@@ -95,6 +98,8 @@
       style="left: {{ mX }}px; top: {{ mY }}px; width: {{ mW }}px; height: {{ mH }}px;"
     ></image>
 
+    </div>
+
     <!-- Full-screen Touch Zones -->
     <div class="zone-top" onclick="onPetTap"></div>
     <div class="zone-mid" onclick="onPokeTap"></div>
@@ -135,9 +140,17 @@ import vibrator from "@system.vibrator"
 import storage from "@system.storage"
 
 // ============================================================================
-// ULTRA-SAFE SINGLE-TIMER ENGINE (Zero CSS transition, Zero nested containers!)
-// Everything runs inside ONE recursive setTimeout(66ms) after a 1.2s boot guard.
+// 単一タイマー構成。再帰 setTimeout 1本だけで動かし、起動1秒後に開始する。
+// 描画が遅れたら間隔を自動で広げ、タッチ処理の時間を必ず残す。
 // ============================================================================
+var DELAY_MIN = 28
+var DELAY_MAX = 90
+var DELAY_START = 60
+
+// .rig の中での顔の中心（.rig-p / .rig-l のサイズと対応）
+var RIG_P = { cx: 74, cy: 50 }
+var RIG_L = { cx: 66, cy: 94 }
+
 var S = {
   alive: false,
   loopId: null,
@@ -180,7 +193,16 @@ var S = {
   vibeQueue: [],
 
   // Dirty-check cache
-  prev: {}
+  prev: {},
+
+  // ループ間隔の自動調整と実測fps
+  delay: DELAY_START,
+  schedAt: 0,
+  fpsAt: 0,
+  fpsCount: 0,
+  fps: 0,
+  wide: 0,
+  faceKey: ""
 }
 
 function clamp(v, lo, hi) {
@@ -201,6 +223,9 @@ export default {
     orientLabel: "縦 212x520",
     showHud: true,
     hudStatus: "BOOT SAFE...",
+
+    rigX: 32,
+    rigY: 198,
 
     showLed: false,
     ledX: 101, ledY: 120,
@@ -256,6 +281,7 @@ export default {
       S.bootId = null
       if (!S.alive) return
       S.lastMs = Date.now()
+      S.delay = DELAY_START
       self.startSensor()
       self.scheduleTick()
     }, 1000)
@@ -269,6 +295,7 @@ export default {
     if (!S.alive) {
       S.alive = true
       S.lastMs = Date.now()
+      S.delay = DELAY_START
       this.startSensor()
       this.scheduleTick()
     }
@@ -353,8 +380,8 @@ export default {
     var ay = Number(ret.y) || 0
     var az = Number(ret.z) || 0
     S.accLive = true
-    S.fAx = S.fAx * 0.68 + ax * 0.32
-    S.fAy = S.fAy * 0.68 + ay * 0.32
+    S.fAx = S.fAx * 0.35 + ax * 0.65
+    S.fAy = S.fAy * 0.35 + ay * 0.65
 
     var mag = Math.sqrt(ax * ax + ay * ay + az * az)
     var dMag = Math.abs(mag - S.prevMag)
@@ -444,23 +471,34 @@ export default {
     try { app.terminate() } catch (e) {}
   },
 
-  // --- SINGLE RECURSIVE LOOP (66ms = ~15fps, NEVER piles up!) ---
+  // --- 単一の再帰ループ ---
   scheduleTick() {
     if (!S.alive) return
     var self = this
+    S.schedAt = Date.now()
     S.loopId = setTimeout(function () {
       S.loopId = null
       if (!S.alive) return
+      var late = Date.now() - S.schedAt - S.delay
+      S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
       self.tick()
       self.scheduleTick()
-    }, 66)
+    }, S.delay)
   },
 
   tick() {
     var now = Date.now()
     var dt = (now - S.lastMs) / 1000
     S.lastMs = now
-    if (dt <= 0 || dt > 0.16) dt = 0.066
+    dt = clamp(dt, 0.001, 0.1)
+
+    S.fpsCount++
+    if (now - S.fpsAt >= 500) {
+      S.fps = Math.round(S.fpsCount * 1000 / (now - S.fpsAt))
+      S.fpsAt = now
+      S.fpsCount = 0
+      if (this.showHud) this.updateHud()
+    }
 
     // Drain haptic queue
     while (S.vibeQueue.length > 0 && S.vibeQueue[0] <= now) {
@@ -488,8 +526,9 @@ export default {
 
     // Autonomous crisp RoboEyes Saccade when level; full tilt priority when tilted!
     if (isTilted && S.mood !== "angry") {
-      S.gazeU *= 0.5
-      S.gazeV *= 0.5
+      var fade = Math.exp(-dt / 0.09)
+      S.gazeU *= fade
+      S.gazeV *= fade
       S.gazeHold = 0.8
     } else {
       S.gazeHold -= dt
@@ -505,8 +544,9 @@ export default {
     // Fast snappy glide toward target
     var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -1.25, 1.25)
     var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -1.25, 1.25)
-    S.curU += (tU - S.curU) * 0.42
-    S.curV += (tV - S.curV) * 0.42
+    var follow = 1 - Math.exp(-dt / 0.055)
+    S.curU += (tU - S.curU) * follow
+    S.curV += (tV - S.curV) * follow
 
     // Elastic spring bounce for taps/laugh
     S.bounceVu += (-S.bounceU * 150 - S.bounceVu * 10) * dt
@@ -539,7 +579,43 @@ export default {
     this.renderFrame()
   },
 
+  // 毎フレーム: 箱の位置だけ。中身は見た目が変わった時だけ作り直す。
   renderFrame() {
+    var isLand = (S.orient === 1)
+    if (S.mood === "surprised" || S.mood === "dizzy") S.wide = 0
+    else if (S.curU < -0.45) S.wide = -1
+    else if (S.curU > 0.45) S.wide = 1
+    else if (Math.abs(S.curU) < 0.3) S.wide = 0
+
+    var key = S.skin + "|" + S.orient + "|" + S.mood + "|" + (S.blinkCloseLeft > 0 ? 1 : 0) + "|" + S.wide +
+      "|" + (S.mood === "dizzy" ? S.spFrame : 0)
+    if (key !== S.faceKey) {
+      S.faceKey = key
+      this.renderFace()
+    }
+
+    var wobU = S.mood === "dizzy" ? (S.spFrame % 2 === 0 ? 10 : -10) : 0
+    var wobV = S.mood === "dizzy" ? (S.spFrame < 2 ? -8 : 8) : 0
+    var fU = clamp(S.curU * (isLand ? 96 : 30) + S.bounceU + wobU, isLand ? -110 : -32, isLand ? 110 : 32)
+    var fV = clamp(S.curV * (isLand ? 32 : 90) + S.bounceV + wobV, isLand ? -36 : -105, isLand ? 36 : 105)
+    if (isLand) this.moveRig(106 - fV - RIG_L.cx, 260 + fU - RIG_L.cy)
+    else this.moveRig(106 + fU - RIG_P.cx, 248 + fV - RIG_P.cy)
+  },
+
+  // センサーの細かい揺れで再描画し続けないよう、2px未満の移動は無視する
+  moveRig(x, y) {
+    if (S.prev.rigX === undefined || Math.abs(x - S.prev.rigX) >= 2) setIf(this, "rigX", Math.round(x))
+    if (S.prev.rigY === undefined || Math.abs(y - S.prev.rigY) >= 2) setIf(this, "rigY", Math.round(y))
+  },
+
+  updateHud() {
+    var nm = S.skin === 0 ? "Robo" : (S.skin === 1 ? "Desk" : "Keych")
+    var info = S.accLive ? (" X" + S.fAx.toFixed(1) + " Y" + S.fAy.toFixed(1)) : (" " + S.accErr)
+    setIf(this, "hudStatus", nm + " " + S.fps + "fps" + info)
+  },
+
+  // 座標はすべて .rig の中の相対位置
+  renderFace() {
     var isLand = (S.orient === 1)
     var isRobo = (S.skin === 0)
     var isDesk = (S.skin === 1)
@@ -552,22 +628,12 @@ export default {
     else { bw = isLand ? 64 : 56; bh = isLand ? 70 : 66; rad = 22; col = "#3ef2e3" }
 
     var gap = isLand ? 28 : 20
-    var wobU = S.mood === "dizzy" ? (S.spFrame % 2 === 0 ? 10 : -10) : 0
-    var wobV = S.mood === "dizzy" ? (S.spFrame < 2 ? -8 : 8) : 0
-
-    // Face center in face-local (u = across eyes, v = vertical down)
-    var fU = clamp(S.curU * (isLand ? 96 : 30) + S.bounceU + wobU, isLand ? -110 : -34, isLand ? 110 : 34)
-    var fV = clamp(S.curV * (isLand ? 32 : 90) + S.bounceV + wobV, isLand ? -36 : -105, isLand ? 36 : 105)
-
-    // Helper: face-local center (u, v) + size (fw, fh) -> Band 10 screen coords
-    // Portrait: x = 106 + u, y = 248 + v, w = fw, h = fh
-    // Landscape (90 deg CW): x = 106 - v, y = 260 + u, w = fh, h = fw
+    // 顔の座標 (u=目の並ぶ方向, v=下方向) を箱の中の座標へ。横向きは90度回す。
     function toScr(u, v, fw, fh) {
       if (!isLand) {
-        return { x: Math.round(106 + u - fw / 2), y: Math.round(248 + v - fh / 2), w: fw, h: fh }
-      } else {
-        return { x: Math.round(106 - v - fh / 2), y: Math.round(260 + u - fw / 2), w: fh, h: fw }
+        return { x: Math.round(RIG_P.cx + u - fw / 2), y: Math.round(RIG_P.cy + v - fh / 2), w: fw, h: fh }
       }
+      return { x: Math.round(RIG_L.cx - v - fh / 2), y: Math.round(RIG_L.cy + u - fw / 2), w: fh, h: fw }
     }
 
     var half = (bw + gap) / 2
@@ -581,8 +647,8 @@ export default {
     } else if (S.mood === "surprised") {
       wL = bw + 6; wR = bw + 6; hL = bh + 14; hR = bh + 14
     } else {
-      if (S.curU < -0.4) hL = bh + 14
-      else if (S.curU > 0.4) hR = bh + 14
+      if (S.wide < 0) hL = bh + 14
+      else if (S.wide > 0) hR = bh + 14
     }
 
     setIf(this, "showLed", isDesk)
@@ -599,39 +665,39 @@ export default {
     setIf(this, "showGlint", !useSprites && !isRobo && !isBlinking)
 
     if (!useSprites) {
-      var eL = toScr(fU - half, fV, wL, hL)
-      var eR = toScr(fU + half, fV, wR, hR)
+      var eL = toScr(-half, 0, wL, hL)
+      var eR = toScr(half, 0, wR, hR)
       setIf(this, "eyeColor", col)
       setIf(this, "eR", isBlinking ? 5 : rad)
       setIf(this, "eLx", eL.x); setIf(this, "eLy", eL.y); setIf(this, "eLw", eL.w); setIf(this, "eLh", eL.h)
       setIf(this, "eRx", eR.x); setIf(this, "eRy", eR.y); setIf(this, "eRw", eR.w); setIf(this, "eRh", eR.h)
 
       if (!isRobo && !isBlinking) {
-        var gL = toScr(fU - half - bw * 0.18, fV - bh * 0.22, 10, 10)
-        var gR = toScr(fU + half - bw * 0.18, fV - bh * 0.22, 10, 10)
+        var gL = toScr(-half - bw * 0.18, -bh * 0.22, 10, 10)
+        var gR = toScr(half - bw * 0.18, -bh * 0.22, 10, 10)
         setIf(this, "gLx", gL.x); setIf(this, "gLy", gL.y)
         setIf(this, "gRx", gR.x); setIf(this, "gRy", gR.y)
       }
 
       if (S.mood === "happy" && !isBlinking) {
-        var bmL = toScr(fU - half, fV + bh * 0.44, bw + 12, bh)
-        var bmR = toScr(fU + half, fV + bh * 0.44, bw + 12, bh)
+        var bmL = toScr(-half, bh * 0.44, bw + 12, bh)
+        var bmR = toScr(half, bh * 0.44, bw + 12, bh)
         setIf(this, "bW", bmL.w); setIf(this, "bH", bmL.h)
         setIf(this, "bLx", bmL.x); setIf(this, "bLy", bmL.y)
         setIf(this, "bRx", bmR.x); setIf(this, "bRy", bmR.y)
       }
 
       if (S.mood === "angry") {
-        var dL = toScr(fU - half, fV - bh * 0.12, 68, 68)
-        var dR = toScr(fU + half, fV - bh * 0.12, 68, 68)
+        var dL = toScr(-half, -bh * 0.12, 68, 68)
+        var dR = toScr(half, -bh * 0.12, 68, 68)
         setIf(this, "dLx", dL.x); setIf(this, "dLy", dL.y)
         setIf(this, "dRx", dR.x); setIf(this, "dRy", dR.y)
         setIf(this, "diagLSrc", isLand ? "/common/lid_dr_r.png" : "/common/lid_dr.png")
         setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
       }
     } else {
-      var sL = toScr(fU - half, fV, 64, 64)
-      var sR = toScr(fU + half, fV, 64, 64)
+      var sL = toScr(-half, 0, 64, 64)
+      var sR = toScr(half, 0, 64, 64)
       setIf(this, "spLx", sL.x); setIf(this, "spLy", sL.y)
       setIf(this, "spRx", sR.x); setIf(this, "spRy", sR.y)
       if (S.mood === "dizzy") {
@@ -650,13 +716,13 @@ export default {
 
     setIf(this, "showCheeks", isKey && (S.mood === "normal" || S.mood === "happy" || S.mood === "love" || S.mood === "laugh"))
     if (isKey) {
-      var chL = toScr(fU - half - bw * 0.25, fV + bh * 0.56, 20, 10)
-      var chR = toScr(fU + half + bw * 0.25, fV + bh * 0.56, 20, 10)
+      var chL = toScr(-half - bw * 0.25, bh * 0.56, 20, 10)
+      var chR = toScr(half + bw * 0.25, bh * 0.56, 20, 10)
       setIf(this, "cW", chL.w); setIf(this, "cH", chL.h)
       setIf(this, "cLx", chL.x); setIf(this, "cLy", chL.y)
       setIf(this, "cRx", chR.x); setIf(this, "cRy", chR.y)
 
-      var mp = toScr(fU, fV + bh * 0.58 + 10, 56, 32)
+      var mp = toScr(0, bh * 0.58 + 10, 56, 32)
       setIf(this, "showMouth", true)
       setIf(this, "mX", mp.x); setIf(this, "mY", mp.y); setIf(this, "mW", mp.w); setIf(this, "mH", mp.h)
       var mk = "m_smile"
@@ -666,12 +732,6 @@ export default {
       setIf(this, "mouthSrc", "/common/" + mk + (isLand ? "_r.png" : ".png"))
     } else {
       setIf(this, "showMouth", false)
-    }
-
-    if (this.showHud) {
-      var nm = isRobo ? "Robo" : (isDesk ? "Desk" : "Keych")
-      var info = S.accLive ? (" X:" + S.fAx.toFixed(1) + " Y:" + S.fAy.toFixed(1)) : (" " + (S.accErr || "SAFE"))
-      setIf(this, "hudStatus", nm + info)
     }
   }
 }
@@ -683,6 +743,20 @@ export default {
   height: 520px;
   background-color: #000000;
   position: relative;
+}
+
+.rig {
+  position: absolute;
+}
+
+.rig-p {
+  width: 148px;
+  height: 116px;
+}
+
+.rig-l {
+  width: 116px;
+  height: 188px;
 }
 
 .abs {
