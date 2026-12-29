@@ -7,12 +7,14 @@ Xiaomi Smart Band 10（`M2459B1` / `212 × 520` / VelaOS）向けの実験用リ
 ## アプリ一覧
 
 - [`apps/tilt-pet`](apps/tilt-pet): 加速度センサー（`@system.sensor`）で腕の傾きに反応して動くミニペット＋バイブレーション（`@system.vibrator`）＋安全終了（`EXIT`）付きプロトタイプ
+- [`apps/eye-charm`](apps/eye-charm): 傾き・タップ・シェイクに反応する目のコンパニオン（Robo / Desk / Keych の3スキン、縦横切替）
+- [`mockup/index.html`](mockup/index.html): 目のデザインと挙動を試す2D/3Dモック（ブラウザで開く）
 
 ## ビルド手順
 
 ```bash
-cd apps/tilt-pet
+cd apps/eye-charm   # または apps/tilt-pet
 npm install
 npm run build
-# => dist/com.novelsavage.band10.tiltpet.debug.1.0.0.rpk
+# => dist/*.rpk
 ```
