@@ -4,7 +4,9 @@
          1部品につき変数は1つにまとめる。
          毎フレーム動かすのは .rig だけにし、中身は表情が変わった時だけ更新する。
          show で隠した部品も毎コマ配置計算されて重い。使わない部品は if で作らない。
-         ただし目とハイライトは作り直すと重なり順が崩れるので、常に置いて大きさ0で隠す。
+         ただし実機(Band 10)では、if で後から作った部品が先にある部品の下に描かれる（エミュレータでは上）。
+         重なり順は常設の .layer で決め、同じ層の中では部品どうしを重ねない。
+         大きさ0で隠す方法も使わない。実機では 0px が無視され、元の大きさのまま残る。
          メニュー(hud-dock)は例外。開くたびに作り直さないよう show で出し入れする（CPU負荷は1割弱増える）。
          位置は margin で動かす。transition-property: all なら margin はOS側が毎コマ補間する
          （left/top や margin-left 個別指定は補間されない。Vela 5.0 エミュレータで確認）。
@@ -18,30 +20,16 @@
     ></div>
 
     <div class="rig {{ glide ? 'glide' : 'snap' }}" style="{{ rigPos }}">
-    <!-- Left Eye -->
-    <div
-      class="abs eye {{ morph ? 'morph' : 'snap' }}"
-      style="{{ eyeL }}"
-    ></div>
+    <!-- 層1: 目とハイライト。常設し、show で隠す -->
+    <div class="layer" show="{{ showEyes }}">
+      <div class="abs eye {{ morph ? 'morph' : 'snap' }}" style="{{ eyeL }}"></div>
+      <div class="abs eye {{ morph ? 'morph' : 'snap' }}" style="{{ eyeR }}"></div>
+      <div show="{{ showGlint }}" class="abs glint" style="{{ glintL }}"></div>
+      <div show="{{ showGlint }}" class="abs glint" style="{{ glintR }}"></div>
+    </div>
 
-    <!-- Right Eye -->
-    <div
-      class="abs eye {{ morph ? 'morph' : 'snap' }}"
-      style="{{ eyeR }}"
-    ></div>
-
-    <!-- Catchlight Glints (DeskBot & Keychain only) -->
-    <div
-      if="{{ showGlint }}"
-      class="abs glint {{ morph ? 'morph' : 'snap' }}"
-      style="{{ glintL }}"
-    ></div>
-    <div
-      if="{{ showGlint }}"
-      class="abs glint {{ morph ? 'morph' : 'snap' }}"
-      style="{{ glintR }}"
-    ></div>
-
+    <!-- 層2: 目の上にかぶせる部品と、目の代わりの画像 -->
+    <div class="layer">
     <!-- Happy Crescent Lower Black Masks (only while happy) -->
     <div
       if="{{ showHappy }}"
@@ -82,6 +70,10 @@
       style="{{ spriteR }}"
     ></image>
 
+    </div>
+
+    <!-- 層3: ほっぺと口。笑い顔のくり抜き(層2)より上 -->
+    <div class="layer">
     <!-- Keychain Cheeks -->
     <div
       if="{{ showCheeks }}"
@@ -101,6 +93,7 @@
       src="{{ mouthSrc }}"
       style="{{ mouthBox }}"
     ></image>
+    </div>
 
     </div>
 
@@ -229,6 +222,7 @@ var S = {
   floor: FLOOR_HUD,
   shape: "",
   snapMs: 0,
+  openMs: 0,
   rigX: -999,
   rigY: -999,
   idle: false,
@@ -265,7 +259,6 @@ function glideCss(q) {
 
 export default {
   private: {
-    native: true,
     glide: true,
     morph: false,
     skin: 0,
@@ -292,6 +285,7 @@ export default {
     mouthBox: "",
 
     showLed: false,
+    showEyes: true,
     showGlint: false,
     showHappy: false,
     showAngry: false,
@@ -312,6 +306,7 @@ export default {
     S.vibeQueue = []
     S.faceKey = ""
     S.shape = ""
+    S.native = S.glide = true
     S.floor = FLOOR_HUD
     S.rigX = S.rigY = -999
     S.idle = false
@@ -406,7 +401,6 @@ export default {
 
   useSafeMode() {
     S.native = false
-    this.native = false
     // 固まった時の保険なので、OS側の補間も完全に止める
     S.glide = false
     setIf(this, "glide", false)
@@ -584,12 +578,10 @@ export default {
   toggleMode() {
     if (S.native) {
       S.native = false
-      this.native = false
       S.delay = DELAY_START
       this.disarmGuard()
     } else {
       S.native = true
-      this.native = true
       S.glide = true
       S.lateCount = 0
       S.guardAt = Date.now() + 6000
@@ -731,6 +723,7 @@ export default {
       S.blinkCloseLeft -= dt
       if (S.blinkCloseLeft <= 0) {
         S.blinkCloseLeft = 0
+        S.openMs = now
         if (S.doubleBlink) { S.doubleBlink = false; S.blinkLeft = 0.16 }
         else S.blinkLeft = 1.8 + Math.random() * 3.0
       }
@@ -748,6 +741,7 @@ export default {
       if (S.spAcc >= 0.13) { S.spAcc = 0; S.spFrame = (S.spFrame + 1) % 4 }
     }
 
+    if (S.openMs && now - S.openMs >= 90) S.openMs = 0
     this.renderFrame()
     if (S.glide && now - S.snapMs > 60) {
       setIf(this, "glide", true)
@@ -756,7 +750,7 @@ export default {
 
     S.wakeU = S.fAx
     S.wakeV = S.fAy
-    S.idle = !this.showHud && S.mood === "normal" && S.vibeQueue.length === 0 &&
+    S.idle = !this.showHud && !S.openMs && S.mood === "normal" && S.vibeQueue.length === 0 &&
       S.blinkCloseLeft <= 0 && S.blinkLeft > 0.1 && S.gazeHold > 0.1 &&
       Math.abs(floor - S.floor) < 1 && Math.abs(tU - S.curU) < 0.02 && Math.abs(tV - S.curV) < 0.02 &&
       Math.abs(S.bounceU) + Math.abs(S.bounceV) < 0.5 && Math.abs(S.bounceVu) + Math.abs(S.bounceVv) < 5
@@ -771,7 +765,7 @@ export default {
     else if (Math.abs(S.curU) < 0.3) S.wide = 0
 
     var key = S.skin + "|" + S.orient + "|" + S.mood + "|" + (S.blinkCloseLeft > 0 ? 1 : 0) + "|" + S.wide +
-      "|" + (S.mood === "dizzy" ? S.spFrame : 0)
+      "|" + (S.mood === "dizzy" ? S.spFrame : 0) + "|" + (S.openMs ? 1 : 0)
     if (key !== S.faceKey) {
       S.faceKey = key
       this.renderFace()
@@ -880,6 +874,9 @@ export default {
       else if (S.wide > 0) hR = bh + 14
     }
 
+    // まぶたの画像は68px。それより広い目は端に線が残るので合わせる
+    if (S.mood === "angry") wL = wR = Math.min(bw, 68)
+
     setIf(this, "showLed", isDesk)
     if (isDesk) {
       var ledCol = (S.mood === "dizzy" || S.mood === "angry") ? "#fb7185" : "#22c55e"
@@ -889,7 +886,9 @@ export default {
     setIf(this, "showSprites", useSprites)
     setIf(this, "showAngry", !useSprites && S.mood === "angry")
     setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
-    setIf(this, "showGlint", !isRobo)
+    setIf(this, "showEyes", !useSprites)
+    // 目が開ききる(90ms)まで出さない。先に出すと、細い目の外に白い点が浮く
+    setIf(this, "showGlint", !isRobo && !useSprites && !isBlinking && !S.openMs && S.mood !== "angry")
 
     // 角丸は短い辺の半分までに自動で収まるので、まばたき中も同じ値でよい
     var skinCss = " border-radius: " + rad + "px; background-color: " + col + ";"
@@ -903,12 +902,8 @@ export default {
       setIf(this, "eyeR", glideCss(eR) + skinCss)
 
       if (!isRobo) {
-        // まばたき中は目の中心線へ縮める（目と同じ速さで動くので、目の外に浮かない）。
-        // 怒り顔ではまぶたの端に白い欠けが残るので消す
-        var gs = isBlinking || S.mood === "angry" ? 0 : 10
-        var gv = isBlinking ? 0 : -bh * 0.22
-        setIf(this, "glintL", glideCss(toScr(-half - bw * 0.18, gv, gs, gs)))
-        setIf(this, "glintR", glideCss(toScr(half - bw * 0.18, gv, gs, gs)))
+        setIf(this, "glintL", boxCss(toScr(-half - bw * 0.18, -bh * 0.22, 10, 10)))
+        setIf(this, "glintR", boxCss(toScr(half - bw * 0.18, -bh * 0.22, 10, 10)))
       }
 
       if (S.mood === "happy" && !isBlinking) {
@@ -927,13 +922,6 @@ export default {
         setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
       }
     } else {
-      var none = glideCss({ x: rig.cx, y: rig.cy, w: 0, h: 0 })
-      setIf(this, "eyeL", none + skinCss)
-      setIf(this, "eyeR", none + skinCss)
-      if (!isRobo) {
-        setIf(this, "glintL", none)
-        setIf(this, "glintR", none)
-      }
       var sL = toScr(-half, 0, 64, 64)
       var sR = toScr(half, 0, 64, 64)
       addBox(sL, 12)
@@ -1001,6 +989,15 @@ export default {
   transition-timing-function: linear;
 }
 
+/* 大きめに取り、はみ出しは .rig が切る */
+.layer {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 148px;
+  height: 188px;
+}
+
 .eye {
   left: 0px;
   top: 0px;
@@ -1029,8 +1026,6 @@ export default {
 }
 
 .glint {
-  left: 0px;
-  top: 0px;
   border-radius: 5px;
   background-color: #ffffff;
 }
