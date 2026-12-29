@@ -1,53 +1,54 @@
 <template>
   <div class="root">
     <!-- styleの変数が1つ変わるとその要素のstyle全体が再解析される。
-         毎フレーム動かすのは .rig の left/top だけにし、中身は表情が変わった時だけ更新する。
+         1部品につき変数は1つにまとめる。
+         毎フレーム動かすのは .rig だけにし、中身は表情が変わった時だけ更新する。
          CSS transition と left/top の高頻度更新は併用しない（v1.1.2 で実機がフリーズ）。 -->
 
     <!-- DeskBot LED Dot -->
     <div
       show="{{ showLed }}"
-      class="abs"
-      style="left: {{ ledX }}px; top: {{ ledY }}px; width: 10px; height: 10px; border-radius: 5px; background-color: {{ ledColor }};"
+      class="abs led"
+      style="{{ ledBox }}"
     ></div>
 
-    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }}" style="left: {{ rigX }}px; top: {{ rigY }}px;">
+    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }}" style="{{ rigPos }}">
     <!-- Left Eye -->
     <div
       show="{{ showBaseEyes }}"
       class="abs"
-      style="left: {{ eLx }}px; top: {{ eLy }}px; width: {{ eLw }}px; height: {{ eLh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
+      style="{{ eyeL }}"
     ></div>
 
     <!-- Right Eye -->
     <div
       show="{{ showBaseEyes }}"
       class="abs"
-      style="left: {{ eRx }}px; top: {{ eRy }}px; width: {{ eRw }}px; height: {{ eRh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
+      style="{{ eyeR }}"
     ></div>
 
     <!-- Catchlight Glints (DeskBot & Keychain only) -->
     <div
       show="{{ showGlint }}"
-      class="abs"
-      style="left: {{ gLx }}px; top: {{ gLy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
+      class="abs glint"
+      style="{{ glintL }}"
     ></div>
     <div
       show="{{ showGlint }}"
-      class="abs"
-      style="left: {{ gRx }}px; top: {{ gRy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
+      class="abs glint"
+      style="{{ glintR }}"
     ></div>
 
     <!-- Happy Crescent Lower Black Masks (show toggle only!) -->
     <div
       show="{{ showHappy }}"
-      class="abs"
-      style="left: {{ bLx }}px; top: {{ bLy }}px; width: {{ bW }}px; height: {{ bH }}px; border-radius: 34px; background-color: #000000;"
+      class="abs mask"
+      style="{{ maskL }}"
     ></div>
     <div
       show="{{ showHappy }}"
-      class="abs"
-      style="left: {{ bRx }}px; top: {{ bRy }}px; width: {{ bW }}px; height: {{ bH }}px; border-radius: 34px; background-color: #000000;"
+      class="abs mask"
+      style="{{ maskR }}"
     ></div>
 
     <!-- Diagonal Angry Masks -->
@@ -55,13 +56,13 @@
       show="{{ showAngry }}"
       class="abs"
       src="{{ diagLSrc }}"
-      style="left: {{ dLx }}px; top: {{ dLy }}px; width: 68px; height: 68px;"
+      style="{{ lidL }}"
     ></image>
     <image
       show="{{ showAngry }}"
       class="abs"
       src="{{ diagRSrc }}"
-      style="left: {{ dRx }}px; top: {{ dRy }}px; width: 68px; height: 68px;"
+      style="{{ lidR }}"
     ></image>
 
     <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > <) -->
@@ -69,25 +70,25 @@
       show="{{ showSprites }}"
       class="abs"
       src="{{ spLSrc }}"
-      style="left: {{ spLx }}px; top: {{ spLy }}px; width: 64px; height: 64px;"
+      style="{{ spriteL }}"
     ></image>
     <image
       show="{{ showSprites }}"
       class="abs"
       src="{{ spRSrc }}"
-      style="left: {{ spRx }}px; top: {{ spRy }}px; width: 64px; height: 64px;"
+      style="{{ spriteR }}"
     ></image>
 
     <!-- Keychain Cheeks -->
     <div
       show="{{ showCheeks }}"
-      class="abs"
-      style="left: {{ cLx }}px; top: {{ cLy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
+      class="abs cheek"
+      style="{{ cheekL }}"
     ></div>
     <div
       show="{{ showCheeks }}"
-      class="abs"
-      style="left: {{ cRx }}px; top: {{ cRy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
+      class="abs cheek"
+      style="{{ cheekR }}"
     ></div>
 
     <!-- Keychain Mouth -->
@@ -95,7 +96,7 @@
       show="{{ showMouth }}"
       class="abs"
       src="{{ mouthSrc }}"
-      style="left: {{ mX }}px; top: {{ mY }}px; width: {{ mW }}px; height: {{ mH }}px;"
+      style="{{ mouthBox }}"
     ></image>
 
     </div>
@@ -146,6 +147,7 @@ import storage from "@system.storage"
 var DELAY_MIN = 28
 var DELAY_MAX = 90
 var DELAY_START = 60
+var DELAY_IDLE = 100
 
 // .rig の中での顔の中心（.rig-p / .rig-l のサイズと対応）
 var RIG_P = { cx: 74, cy: 50 }
@@ -208,7 +210,12 @@ var S = {
   fps: 0,
   wide: 0,
   faceKey: "",
-  boxes: []
+  boxes: [],
+  rigX: -999,
+  rigY: -999,
+  idle: false,
+  wakeU: 0,
+  wakeV: 0
 }
 
 function clamp(v, lo, hi) {
@@ -222,6 +229,10 @@ function setIf(vm, k, v) {
   }
 }
 
+function boxCss(q) {
+  return "left: " + q.x + "px; top: " + q.y + "px; width: " + q.w + "px; height: " + q.h + "px;"
+}
+
 export default {
   private: {
     skin: 0,
@@ -230,54 +241,46 @@ export default {
     showHud: true,
     hudStatus: "BOOT SAFE...",
 
-    rigX: 32,
-    rigY: 198,
+    // 各部品の位置と大きさ。表示前に renderFace が必ず設定する
+    rigPos: "",
+    ledBox: "",
+    eyeL: "",
+    eyeR: "",
+    glintL: "",
+    glintR: "",
+    maskL: "",
+    maskR: "",
+    lidL: "",
+    lidR: "",
+    spriteL: "",
+    spriteR: "",
+    cheekL: "",
+    cheekR: "",
+    mouthBox: "",
 
     showLed: false,
-    ledX: 101, ledY: 120,
-    ledColor: "#22c55e",
-
     showBaseEyes: true,
-    eyeColor: "#44f2ff",
-    eR: 15,
-    eLx: 38, eLy: 212, eLw: 58, eLh: 72,
-    eRx: 116, eRy: 212, eRw: 58, eRh: 72,
-
     showGlint: false,
-    gLx: 48, gLy: 224,
-    gRx: 126, gRy: 224,
-
     showHappy: false,
-    bLx: 32, bLy: 252,
-    bRx: 110, bRy: 252,
-    bW: 70, bH: 58,
-
     showAngry: false,
+    showSprites: false,
+    showCheeks: false,
+    showMouth: false,
+
     diagLSrc: "/common/lid_dr.png",
     diagRSrc: "/common/lid_dl.png",
-    dLx: 33, dLy: 208,
-    dRx: 111, dRy: 208,
-
-    showSprites: false,
     spLSrc: "/common/sp_c_0.png",
     spRSrc: "/common/sp_c_0.png",
-    spLx: 35, spLy: 216,
-    spRx: 113, spRy: 216,
-
-    showCheeks: false,
-    cLx: 24, cLy: 288,
-    cRx: 168, cRy: 288,
-    cW: 20, cH: 10,
-
-    showMouth: false,
-    mouthSrc: "/common/m_smile.png",
-    mX: 78, mY: 292, mW: 56, mH: 32
+    mouthSrc: "/common/m_smile.png"
   },
 
   onInit() {
     S.alive = true
     S.prev = {}
     S.vibeQueue = []
+    S.faceKey = ""
+    S.rigX = S.rigY = -999
+    S.idle = false
     S.hudHideAt = Date.now() + 4500
     this.loadPrefs()
     // Render frame 0 cleanly with EXIT button ready BEFORE starting sensor or loop!
@@ -405,6 +408,9 @@ export default {
         S.moodEndMs = now + 2600
         this.queueVibe([0, 120, 250])
       }
+      this.wake()
+    } else if (Math.abs(S.fAx - S.wakeU) + Math.abs(S.fAy - S.wakeV) > 0.12) {
+      this.wake()
     }
   },
 
@@ -433,6 +439,7 @@ export default {
     S.bounceVv -= 280
     S.gazeU = 0; S.gazeV = -0.3; S.gazeHold = 2.0
     this.queueVibe([0, 110, 220])
+    this.wake()
   },
 
   onPokeTap() {
@@ -460,11 +467,13 @@ export default {
       S.bounceVu += away * 260
       this.queueVibe([0, 130])
     }
+    this.wake()
   },
 
   toggleHud() {
     this.showHud = !this.showHud
     if (this.showHud) S.hudHideAt = Date.now() + 5500
+    this.wake()
   },
 
   setRoboEye()  { S.skin = 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
@@ -481,22 +490,34 @@ export default {
   scheduleTick() {
     if (!S.alive) return
     var self = this
+    // 顔が止まっている間は処理を間引く。動き出しは onAccel と操作が wake() で起こす
+    var wait = S.idle ? DELAY_IDLE : S.delay
     S.schedAt = Date.now()
     S.loopId = setTimeout(function () {
       S.loopId = null
       if (!S.alive) return
-      var late = Date.now() - S.schedAt - S.delay
+      var late = Date.now() - S.schedAt - wait
       S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
       self.tick()
       self.scheduleTick()
-    }, S.delay)
+    }, wait)
+  },
+
+  wake() {
+    if (!S.idle || !S.loopId) return
+    S.idle = false
+    clearTimeout(S.loopId)
+    S.loopId = null
+    S.lastMs = Math.max(S.lastMs, Date.now() - S.delay)
+    this.tick()
+    this.scheduleTick()
   },
 
   tick() {
     var now = Date.now()
     var dt = (now - S.lastMs) / 1000
     S.lastMs = now
-    dt = clamp(dt, 0.001, 0.1)
+    dt = clamp(dt, 0.001, 0.12)
 
     S.fpsCount++
     if (now - S.fpsAt >= 500) {
@@ -586,6 +607,13 @@ export default {
     }
 
     this.renderFrame()
+
+    S.wakeU = S.fAx
+    S.wakeV = S.fAy
+    S.idle = !this.showHud && S.mood === "normal" && S.vibeQueue.length === 0 &&
+      S.blinkCloseLeft <= 0 && S.blinkLeft > 0.1 && S.gazeHold > 0.1 &&
+      Math.abs(tU - S.curU) < 0.02 && Math.abs(tV - S.curV) < 0.02 &&
+      Math.abs(S.bounceU) + Math.abs(S.bounceV) < 0.5 && Math.abs(S.bounceVu) + Math.abs(S.bounceVv) < 5
   },
 
   // 毎フレーム: 箱の位置だけ。中身は見た目が変わった時だけ作り直す。
@@ -639,8 +667,10 @@ export default {
 
   // センサーの細かい揺れで再描画し続けないよう、2px未満の移動は無視する
   moveRig(x, y) {
-    if (S.prev.rigX === undefined || Math.abs(x - S.prev.rigX) >= 2) setIf(this, "rigX", Math.round(x))
-    if (S.prev.rigY === undefined || Math.abs(y - S.prev.rigY) >= 2) setIf(this, "rigY", Math.round(y))
+    if (Math.abs(x - S.rigX) < 2 && Math.abs(y - S.rigY) < 2) return
+    S.rigX = Math.round(x)
+    S.rigY = Math.round(y)
+    setIf(this, "rigPos", "left: " + S.rigX + "px; top: " + S.rigY + "px;")
   },
 
   updateHud() {
@@ -695,9 +725,8 @@ export default {
 
     setIf(this, "showLed", isDesk)
     if (isDesk) {
-      setIf(this, "ledX", isLand ? 180 : 101)
-      setIf(this, "ledY", isLand ? 255 : 120)
-      setIf(this, "ledColor", (S.mood === "dizzy" || S.mood === "angry") ? "#fb7185" : "#22c55e")
+      var ledCol = (S.mood === "dizzy" || S.mood === "angry") ? "#fb7185" : "#22c55e"
+      setIf(this, "ledBox", (isLand ? "left: 180px; top: 255px;" : "left: 101px; top: 120px;") + " background-color: " + ledCol + ";")
     }
 
     setIf(this, "showBaseEyes", !useSprites)
@@ -712,31 +741,29 @@ export default {
       // まばたきや目の拡大で位置がずれないよう、常に最大の高さで判定する
       addBox(toScr(-half, 0, wL, bh + 14), rad)
       addBox(toScr(half, 0, wR, bh + 14), rad)
-      setIf(this, "eyeColor", col)
-      setIf(this, "eR", isBlinking ? 5 : rad)
-      setIf(this, "eLx", eL.x); setIf(this, "eLy", eL.y); setIf(this, "eLw", eL.w); setIf(this, "eLh", eL.h)
-      setIf(this, "eRx", eR.x); setIf(this, "eRy", eR.y); setIf(this, "eRw", eR.w); setIf(this, "eRh", eR.h)
+      var skinCss = " border-radius: " + (isBlinking ? 5 : rad) + "px; background-color: " + col + ";"
+      setIf(this, "eyeL", boxCss(eL) + skinCss)
+      setIf(this, "eyeR", boxCss(eR) + skinCss)
 
       if (!isRobo && !isBlinking) {
         var gL = toScr(-half - bw * 0.18, -bh * 0.22, 10, 10)
         var gR = toScr(half - bw * 0.18, -bh * 0.22, 10, 10)
-        setIf(this, "gLx", gL.x); setIf(this, "gLy", gL.y)
-        setIf(this, "gRx", gR.x); setIf(this, "gRy", gR.y)
+        setIf(this, "glintL", boxCss(gL))
+        setIf(this, "glintR", boxCss(gR))
       }
 
       if (S.mood === "happy" && !isBlinking) {
         var bmL = toScr(-half, bh * 0.44, bw + 12, bh)
         var bmR = toScr(half, bh * 0.44, bw + 12, bh)
-        setIf(this, "bW", bmL.w); setIf(this, "bH", bmL.h)
-        setIf(this, "bLx", bmL.x); setIf(this, "bLy", bmL.y)
-        setIf(this, "bRx", bmR.x); setIf(this, "bRy", bmR.y)
+        setIf(this, "maskL", boxCss(bmL))
+        setIf(this, "maskR", boxCss(bmR))
       }
 
       if (S.mood === "angry") {
         var dL = toScr(-half, -bh * 0.12, 68, 68)
         var dR = toScr(half, -bh * 0.12, 68, 68)
-        setIf(this, "dLx", dL.x); setIf(this, "dLy", dL.y)
-        setIf(this, "dRx", dR.x); setIf(this, "dRy", dR.y)
+        setIf(this, "lidL", boxCss(dL))
+        setIf(this, "lidR", boxCss(dR))
         setIf(this, "diagLSrc", isLand ? "/common/lid_dr_r.png" : "/common/lid_dr.png")
         setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
       }
@@ -745,8 +772,8 @@ export default {
       var sR = toScr(half, 0, 64, 64)
       addBox(sL, 12)
       addBox(sR, 12)
-      setIf(this, "spLx", sL.x); setIf(this, "spLy", sL.y)
-      setIf(this, "spRx", sR.x); setIf(this, "spRy", sR.y)
+      setIf(this, "spriteL", boxCss(sL))
+      setIf(this, "spriteR", boxCss(sR))
       if (S.mood === "dizzy") {
         var pfx = isDesk ? "/common/sp_b_" : "/common/sp_c_"
         setIf(this, "spLSrc", pfx + S.spFrame + ".png")
@@ -767,14 +794,13 @@ export default {
       var chR = toScr(half + bw * 0.25, bh * 0.56, 20, 10)
       addBox(chL, 5)
       addBox(chR, 5)
-      setIf(this, "cW", chL.w); setIf(this, "cH", chL.h)
-      setIf(this, "cLx", chL.x); setIf(this, "cLy", chL.y)
-      setIf(this, "cRx", chR.x); setIf(this, "cRy", chR.y)
+      setIf(this, "cheekL", boxCss(chL))
+      setIf(this, "cheekR", boxCss(chR))
 
       var mp = toScr(0, bh * 0.58 + 10, 56, 32)
       addBox(mp, 8)
       setIf(this, "showMouth", true)
-      setIf(this, "mX", mp.x); setIf(this, "mY", mp.y); setIf(this, "mW", mp.w); setIf(this, "mH", mp.h)
+      setIf(this, "mouthBox", boxCss(mp))
       var mk = "m_smile"
       if (S.mood === "happy" || S.mood === "love" || S.mood === "laugh") mk = "m_happy"
       else if (S.mood === "angry" || S.mood === "dizzy") mk = "m_sad"
@@ -812,6 +838,27 @@ export default {
 
 .abs {
   position: absolute;
+}
+
+.led {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.glint {
+  border-radius: 5px;
+  background-color: #ffffff;
+}
+
+.mask {
+  border-radius: 34px;
+  background-color: #000000;
+}
+
+.cheek {
+  border-radius: 5px;
+  background-color: #ff6fa9;
 }
 
 .zone-top {
