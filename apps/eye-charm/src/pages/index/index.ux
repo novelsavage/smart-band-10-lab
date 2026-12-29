@@ -151,6 +151,11 @@ var DELAY_START = 60
 var RIG_P = { cx: 74, cy: 50 }
 var RIG_L = { cx: 66, cy: 94 }
 
+// 画面は212x520で、両端が半径106の半円。顔はこの縁の内側だけを動く。
+var SCR_R = 106
+var SCR_STRAIGHT = 154
+var EDGE = 2
+
 var S = {
   alive: false,
   loopId: null,
@@ -202,7 +207,8 @@ var S = {
   fpsCount: 0,
   fps: 0,
   wide: 0,
-  faceKey: ""
+  faceKey: "",
+  boxes: []
 }
 
 function clamp(v, lo, hi) {
@@ -520,8 +526,11 @@ export default {
 
     // Map smoothed IMU into face U/V
     var isLand = (S.orient === 1)
-    var imuU = clamp((isLand ? S.fAy : -S.fAx) / 4.2, -1.15, 1.15)
-    var imuV = clamp((isLand ? S.fAx :  S.fAy) / 4.2, -1.15, 1.15)
+    // バンドの長い方向は頭打ちにせず、縁に届くまで傾きに比例して動かす
+    var maxU = isLand ? 2.4 : 1.15
+    var maxV = isLand ? 1.15 : 2.4
+    var imuU = clamp((isLand ? S.fAy : -S.fAx) / 4.2, -maxU, maxU)
+    var imuV = clamp((isLand ? S.fAx :  S.fAy) / 4.2, -maxV, maxV)
     var isTilted = (Math.abs(imuU) > 0.25 || Math.abs(imuV) > 0.25)
 
     // Autonomous crisp RoboEyes Saccade when level; full tilt priority when tilted!
@@ -542,8 +551,8 @@ export default {
     }
 
     // Fast snappy glide toward target
-    var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -1.25, 1.25)
-    var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -1.25, 1.25)
+    var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -maxU - 0.1, maxU + 0.1)
+    var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -maxV - 0.1, maxV + 0.1)
     var follow = 1 - Math.exp(-dt / 0.055)
     S.curU += (tU - S.curU) * follow
     S.curV += (tV - S.curV) * follow
@@ -596,10 +605,36 @@ export default {
 
     var wobU = S.mood === "dizzy" ? (S.spFrame % 2 === 0 ? 10 : -10) : 0
     var wobV = S.mood === "dizzy" ? (S.spFrame < 2 ? -8 : 8) : 0
-    var fU = clamp(S.curU * (isLand ? 96 : 30) + S.bounceU + wobU, isLand ? -110 : -32, isLand ? 110 : 32)
-    var fV = clamp(S.curV * (isLand ? 32 : 90) + S.bounceV + wobV, isLand ? -36 : -105, isLand ? 36 : 105)
-    if (isLand) this.moveRig(106 - fV - RIG_L.cx, 260 + fU - RIG_L.cy)
-    else this.moveRig(106 + fU - RIG_P.cx, 248 + fV - RIG_P.cy)
+    var fU = S.curU * (isLand ? 105 : 30) + S.bounceU + wobU
+    var fV = S.curV * (isLand ? 32 : 105) + S.bounceV + wobV
+    var rig = isLand ? RIG_L : RIG_P
+    var p = this.keepInBezel(isLand ? -fV : fU, isLand ? fU : fV - 12)
+    this.moveRig(106 + p.x - rig.cx, 260 + p.y - rig.cy)
+  },
+
+  // 画面中心からの位置 (x, y) を、顔の部品がすべて縁に収まる範囲へ戻す
+  keepInBezel(x, y) {
+    var i, b
+    var lo = -SCR_R, hi = SCR_R
+    for (i = 0; i < S.boxes.length; i++) {
+      b = S.boxes[i]
+      lo = Math.max(lo, EDGE - SCR_R - b.x0)
+      hi = Math.min(hi, SCR_R - EDGE - b.x1)
+    }
+    x = clamp(x, lo, hi)
+
+    // 半円部分では横にずれるほど縦の余地が減る。角丸の中心で判定する。
+    lo = -260
+    hi = 260
+    for (i = 0; i < S.boxes.length; i++) {
+      b = S.boxes[i]
+      var side = Math.max(Math.abs(x + b.x0 + b.r), Math.abs(x + b.x1 - b.r))
+      var rr = SCR_R - EDGE - b.r
+      var reach = SCR_STRAIGHT + Math.sqrt(Math.max(0, rr * rr - side * side))
+      lo = Math.max(lo, -reach - b.y0 - b.r)
+      hi = Math.min(hi, reach - b.y1 + b.r)
+    }
+    return { x: x, y: clamp(y, lo, hi) }
   },
 
   // センサーの細かい揺れで再描画し続けないよう、2px未満の移動は無視する
@@ -636,6 +671,13 @@ export default {
       return { x: Math.round(RIG_L.cx - v - fh / 2), y: Math.round(RIG_L.cy + u - fw / 2), w: fh, h: fw }
     }
 
+    // 縁との当たり判定に使う部品の範囲（箱の中心基準）
+    var rig = isLand ? RIG_L : RIG_P
+    var boxes = []
+    function addBox(q, r) {
+      boxes.push({ x0: q.x - rig.cx, x1: q.x + q.w - rig.cx, y0: q.y - rig.cy, y1: q.y + q.h - rig.cy, r: r })
+    }
+
     var half = (bw + gap) / 2
     var isBlinking = S.blinkCloseLeft > 0
     var useSprites = (S.mood === "dizzy" || S.mood === "love" || S.mood === "laugh")
@@ -667,6 +709,9 @@ export default {
     if (!useSprites) {
       var eL = toScr(-half, 0, wL, hL)
       var eR = toScr(half, 0, wR, hR)
+      // まばたきや目の拡大で位置がずれないよう、常に最大の高さで判定する
+      addBox(toScr(-half, 0, wL, bh + 14), rad)
+      addBox(toScr(half, 0, wR, bh + 14), rad)
       setIf(this, "eyeColor", col)
       setIf(this, "eR", isBlinking ? 5 : rad)
       setIf(this, "eLx", eL.x); setIf(this, "eLy", eL.y); setIf(this, "eLw", eL.w); setIf(this, "eLh", eL.h)
@@ -698,6 +743,8 @@ export default {
     } else {
       var sL = toScr(-half, 0, 64, 64)
       var sR = toScr(half, 0, 64, 64)
+      addBox(sL, 12)
+      addBox(sR, 12)
       setIf(this, "spLx", sL.x); setIf(this, "spLy", sL.y)
       setIf(this, "spRx", sR.x); setIf(this, "spRy", sR.y)
       if (S.mood === "dizzy") {
@@ -718,11 +765,14 @@ export default {
     if (isKey) {
       var chL = toScr(-half - bw * 0.25, bh * 0.56, 20, 10)
       var chR = toScr(half + bw * 0.25, bh * 0.56, 20, 10)
+      addBox(chL, 5)
+      addBox(chR, 5)
       setIf(this, "cW", chL.w); setIf(this, "cH", chL.h)
       setIf(this, "cLx", chL.x); setIf(this, "cLy", chL.y)
       setIf(this, "cRx", chR.x); setIf(this, "cRy", chR.y)
 
       var mp = toScr(0, bh * 0.58 + 10, 56, 32)
+      addBox(mp, 8)
       setIf(this, "showMouth", true)
       setIf(this, "mX", mp.x); setIf(this, "mY", mp.y); setIf(this, "mW", mp.w); setIf(this, "mH", mp.h)
       var mk = "m_smile"
@@ -733,6 +783,7 @@ export default {
     } else {
       setIf(this, "showMouth", false)
     }
+    S.boxes = boxes
   }
 }
 </script>
