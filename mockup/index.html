@@ -1,0 +1,2630 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Band 10 ALife &amp; GrokBot Companion Studio v2 — 2D &amp; 3D</title>
+<style>
+  :root {
+    --bg-panel: var(--card, #13161e);
+    --bg-sub: var(--secondary, #1b202c);
+    --fg: var(--foreground, #eef2f8);
+    --fg-muted: var(--muted-foreground, #94a3b8);
+    --bd: var(--border, rgba(148, 163, 184, 0.22));
+    --acc: var(--primary, #38bdf8);
+    --acc-fg: var(--primary-foreground, #06131c);
+    --warn: var(--warning, #f59e0b);
+    --ok: var(--success, #22c55e);
+    --rad: var(--radius, 12px);
+    --mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+    --sans: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", sans-serif);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--sans);
+    color: var(--fg);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  body.standalone { background: #0b0d12; padding: 14px; }
+
+  .studio {
+    width: 100%;
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--bg-panel);
+    border: 1px solid var(--bd);
+    border-radius: var(--rad);
+    padding: 8px 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: #ffffff;
+    box-shadow: 0 0 10px #ffffff;
+  }
+  .brand small {
+    font-weight: 500;
+    color: var(--fg-muted);
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+  .seg-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .seg {
+    display: inline-flex;
+    background: var(--bg-sub);
+    border: 1px solid var(--bd);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .seg button, .pill-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--fg-muted);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, transform 0.08s;
+    white-space: nowrap;
+  }
+  .seg button:hover, .pill-btn:hover { color: var(--fg); background: rgba(148,163,184,0.12); }
+  .seg button.active { background: var(--acc); color: var(--acc-fg); }
+  .pill-btn {
+    border: 1px solid var(--bd);
+    background: var(--bg-sub);
+    color: var(--fg);
+    padding: 4px 8px;
+  }
+  .pill-btn.active {
+    border-color: var(--acc);
+    background: color-mix(in srgb, var(--acc) 20%, var(--bg-sub));
+  }
+  .pill-btn:active { transform: scale(0.96); }
+
+  /* Eye Style Gallery Strip (12 variations + Hue/Scale) */
+  .gallery-bar {
+    background: var(--bg-panel);
+    border: 1px solid var(--bd);
+    border-radius: var(--rad);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .skin-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .skin-chip {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: var(--bg-sub);
+    color: var(--fg-muted);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 0.14s, color 0.14s, background 0.14s;
+  }
+  .skin-chip:hover { color: var(--fg); border-color: rgba(148,163,184,0.5); }
+  .skin-chip.active {
+    color: var(--fg);
+    border-color: var(--acc);
+    background: color-mix(in srgb, var(--acc) 18%, var(--bg-sub));
+  }
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    flex-shrink: 0;
+  }
+  .look-tuner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(148,163,184,0.12);
+    font-size: 11px;
+    color: var(--fg-muted);
+  }
+  .tuner-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tuner-item input[type="range"] { width: 88px; accent-color: var(--acc); cursor: pointer; }
+  .tuner-item span.val { font-family: var(--mono); font-size: 10px; color: var(--fg); min-width: 34px; }
+
+  /* Main Stage: 3D + 2D */
+  .stage-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 9px;
+  }
+  .stage-grid.mode-3d, .stage-grid.mode-2d { grid-template-columns: 1fr; }
+  .stage-grid.mode-3d .pane-2d, .stage-grid.mode-2d .pane-3d { display: none; }
+  @media (max-width: 640px) { .stage-grid { grid-template-columns: 1fr; } }
+
+  .pane {
+    background: var(--bg-panel);
+    border: 1px solid var(--bd);
+    border-radius: var(--rad);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pane-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--fg-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 99px;
+    background: var(--bg-sub);
+    border: 1px solid var(--bd);
+    color: var(--fg);
+  }
+
+  .viewport-3d {
+    position: relative;
+    width: 100%;
+    height: 340px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #1d2433 0%, #0d1017 72%, #07090e 100%);
+    border: 1px solid rgba(148,163,184,0.16);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .viewport-3d:active { cursor: grabbing; }
+  .viewport-3d canvas { display: block; width: 100%; height: 100%; }
+  .vp-overlay-tl {
+    position: absolute; top: 8px; left: 8px;
+    display: flex; gap: 4px; flex-wrap: wrap; pointer-events: none;
+  }
+  .vp-chip {
+    background: rgba(9, 12, 18, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    backdrop-filter: blur(6px);
+    color: #dbeafe;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 7px;
+    border-radius: 99px;
+  }
+  .vp-overlay-bl {
+    position: absolute; bottom: 7px; left: 8px; right: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; font-size: 10px; color: rgba(226, 232, 240, 0.72);
+  }
+  .hw-controls {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+  }
+  .color-dots {
+    display: inline-flex; gap: 5px; align-items: center;
+    background: var(--bg-sub); border: 1px solid var(--bd);
+    border-radius: 99px; padding: 3px 6px;
+  }
+  .cdot {
+    width: 14px; height: 14px; border-radius: 99px;
+    border: 2px solid transparent; cursor: pointer; padding: 0;
+  }
+  .cdot.active { border-color: #38bdf8; box-shadow: 0 0 0 1px #000 inset; }
+
+  .viewport-2d {
+    position: relative;
+    width: 100%;
+    height: 340px;
+    border-radius: 10px;
+    background: radial-gradient(circle at 50% 45%, #161b26 0%, #090b10 100%);
+    border: 1px solid rgba(148,163,184,0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  .band2d-shell {
+    position: relative;
+    padding: 8px;
+    border-radius: 999px;
+    background: linear-gradient(145deg, #353b4a, #14171f 45%, #272d3a);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.22);
+  }
+  .band2d-bezel {
+    padding: 6px;
+    border-radius: 999px;
+    background: #030406;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  #face2dCanvas {
+    display: block;
+    border-radius: 999px;
+    background: #000;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .touch-zones-hint {
+    display: flex; justify-content: center; gap: 5px; flex-wrap: wrap;
+  }
+  .hint-tag {
+    font-size: 10px; color: var(--fg-muted);
+    background: var(--bg-sub); border: 1px solid var(--bd);
+    border-radius: 99px; padding: 2px 7px;
+  }
+
+  /* Lower panels */
+  .lower-grid {
+    display: grid;
+    grid-template-columns: 1.18fr 1fr;
+    gap: 9px;
+  }
+  @media (max-width: 660px) { .lower-grid { grid-template-columns: 1fr; } }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--fg-muted);
+    margin: 2px 0 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .action-btn {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: var(--bg-sub);
+    color: var(--fg);
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s, transform 0.08s;
+  }
+  .action-btn:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, var(--bg-sub)); }
+  .action-btn:active { transform: scale(0.95); }
+  .action-btn.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 22%, var(--bg-sub)); }
+  .action-btn.gb { border-color: rgba(167,139,250,0.45); }
+
+  .grok-expr-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(26px, 1fr));
+    gap: 3px;
+  }
+  .expr-num {
+    appearance: none;
+    border: 1px solid var(--bd);
+    background: var(--bg-sub);
+    color: var(--fg-muted);
+    border-radius: 5px;
+    padding: 2px 0;
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .expr-num:hover { color: var(--fg); border-color: var(--acc); }
+  .expr-num.active { background: var(--acc); color: var(--acc-fg); border-color: var(--acc); font-weight: 700; }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: 74px 1fr 34px;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--fg-muted);
+  }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--acc); height: 4px; cursor: pointer; }
+  .slider-row span.val { font-family: var(--mono); font-size: 10px; text-align: right; color: var(--fg); }
+
+  .telem-top {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    gap: 9px;
+    align-items: center;
+  }
+  #padCanvas {
+    width: 104px; height: 104px;
+    border-radius: 8px; background: #0b0e14;
+    border: 1px solid var(--bd); display: block;
+  }
+  .meter-list { display: flex; flex-direction: column; gap: 4px; }
+  .meter {
+    display: grid;
+    grid-template-columns: 58px 1fr 30px;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+  }
+  .meter-label { color: var(--fg-muted); }
+  .meter-track {
+    height: 6px; border-radius: 99px; background: var(--bg-sub);
+    overflow: hidden; border: 1px solid rgba(148,163,184,0.12);
+  }
+  .meter-fill { height: 100%; border-radius: 99px; width: 50%; transition: width 0.12s linear; }
+  .meter-num { font-family: var(--mono); font-size: 10px; text-align: right; color: var(--fg); }
+
+  #hapticCanvas {
+    width: 100%; height: 48px;
+    border-radius: 8px; background: #090c12;
+    border: 1px solid var(--bd); display: block;
+  }
+  .traits-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .traits-grid .slider-row { grid-template-columns: 44px 1fr 28px; gap: 5px; }
+
+  .status-line {
+    font-family: var(--mono); font-size: 10px; color: var(--fg-muted);
+    background: var(--bg-sub); border: 1px solid var(--bd);
+    border-radius: 8px; padding: 4px 8px;
+    display: flex; justify-content: space-between; gap: 8px; overflow: hidden;
+  }
+  .status-line strong { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="studio">
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot" id="brandDot"></span>
+      <span>Band 10 ALife × GrokBot Studio</span>
+      <small>12 Eye Styles · 25-Ring Morph · 1:1mm 3D</small>
+    </div>
+    <div class="seg-group">
+      <div class="seg" id="viewSeg">
+        <button data-view="split" class="active">2D + 3D</button>
+        <button data-view="3d">3D</button>
+        <button data-view="2d">2D</button>
+      </div>
+      <div class="seg" id="orientSeg">
+        <button data-orient="portrait" class="active">縦 212×520</button>
+        <button data-orient="landscape">横 520×212</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12 Eye Variations Gallery + care-prototype Style Look Tuner -->
+  <div class="gallery-bar">
+    <div class="skin-grid" id="skinGrid">
+      <button class="skin-chip active" data-skin="grokbot"><span class="swatch" style="background:#ffffff"></span>GrokBot 25表情</button>
+      <button class="skin-chip" data-skin="starboy"><span class="swatch" style="background:#ff4fa3"></span>STARBOY</button>
+      <button class="skin-chip" data-skin="neo"><span class="swatch" style="background:#ffd426"></span>NEO</button>
+      <button class="skin-chip" data-skin="deskbot"><span class="swatch" style="background:#58b4ff"></span>DeskBot</button>
+      <button class="skin-chip" data-skin="keychain"><span class="swatch" style="background:#3ef2e3"></span>Keychain</button>
+      <button class="skin-chip" data-skin="oddeye"><span class="swatch" style="background:linear-gradient(90deg,#38bdf8 50%,#facc15 50%)"></span>Odd-Eye</button>
+      <button class="skin-chip" data-skin="lovot"><span class="swatch" style="background:radial-gradient(circle,#0f172a 25%,#a855f7 65%,#f5d0fe 100%)"></span>LOVOT 6層</button>
+      <button class="skin-chip" data-skin="eve"><span class="swatch" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8"></span>EVE (WALL-E)</button>
+      <button class="skin-chip" data-skin="nothing"><span class="swatch" style="background:repeating-linear-gradient(45deg,#fff 0 2px,#ef4444 2px 4px)"></span>Nothing Dot</button>
+      <button class="skin-chip" data-skin="neko"><span class="swatch" style="background:#bef264"></span>Neko 猫スリット</button>
+      <button class="skin-chip" data-skin="mochi"><span class="swatch" style="background:#4ade80"></span>Mochi 8-bit</button>
+      <button class="skin-chip" data-skin="cyber"><span class="swatch" style="background:#f43f5e"></span>Cyber HUD</button>
+    </div>
+    <div class="look-tuner">
+      <span class="tuner-item">
+        色相シフト Hue
+        <input type="range" id="hueSlider" min="-180" max="180" value="0">
+        <span class="val" id="hueVal">0°</span>
+      </span>
+      <span class="tuner-item">
+        目サイズ Scale
+        <input type="range" id="scaleSlider" min="70" max="130" value="100">
+        <span class="val" id="scaleVal">1.00×</span>
+      </span>
+      <button class="pill-btn" id="bodyOrbBtn" title="GrokBot の丸い体シルエットを表示（care-prototype 風）">GrokBot ボディ球: OFF</button>
+      <button class="pill-btn active" id="sphereProjBtn" title="grokbot-web 由来の球面経度投影 projectEye() を全スキンへ適用">球面投影: ON</button>
+      <button class="pill-btn" id="resetLookBtn" style="font-size:10px;">見た目戻す</button>
+    </div>
+  </div>
+
+  <!-- Main Stage -->
+  <div class="stage-grid" id="stageGrid">
+    <!-- 3D Hardware Pane -->
+    <div class="pane pane-3d">
+      <div class="pane-head">
+        <div class="pane-title">3D 実寸ビュー <span class="badge" id="dimBadge">46.57×22.54×10.95mm (Al)</span></div>
+        <div class="seg" id="mountSeg">
+          <button data-mount="keychain" class="active">キーホルダー</button>
+          <button data-mount="strap">腕時計</button>
+          <button data-mount="pendant">パール</button>
+          <button data-mount="bare">単体</button>
+        </div>
+      </div>
+
+      <div class="viewport-3d" id="viewport3d">
+        <div class="vp-overlay-tl">
+          <span class="vp-chip" id="chipState">STATE: AWAKE · NORMAL</span>
+          <span class="vp-chip" id="chipImu">IMU: 0.0g, 0.0g</span>
+        </div>
+        <div class="vp-overlay-bl">
+          <span>ドラッグ: 360°回転 / ホイール: ズーム</span>
+          <span id="chipEngine">Three.js WebGL 1:1mm</span>
+        </div>
+      </div>
+
+      <div class="hw-controls">
+        <div class="color-dots" id="colorDots" title="フレームカラー / 素材">
+          <button class="cdot active" data-finish="black" style="background:#232730" title="Midnight Black (アルミ)"></button>
+          <button class="cdot" data-finish="silver" style="background:#cfd4da" title="Glacier Silver (アルミ)"></button>
+          <button class="cdot" data-finish="rose" style="background:#dfb8b5" title="Mystic Rose (アルミ)"></button>
+          <button class="cdot" data-finish="gold" style="background:#d8be8a" title="Glimmer Gold (アルミ)"></button>
+          <button class="cdot" data-finish="ceramic" style="background:#f5f4f0" title="Pearl White (セラミック)"></button>
+        </div>
+        <div class="seg-group">
+          <div class="seg" id="camSeg">
+            <button data-cam="front">正面</button>
+            <button data-cam="angle" class="active">斜め</button>
+            <button data-cam="back">背面PPG</button>
+          </div>
+          <button class="pill-btn active" id="imuLinkBtn">3D傾き→IMU: ON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2D Interactive AMOLED Pane -->
+    <div class="pane pane-2d">
+      <div class="pane-head">
+        <div class="pane-title">2D 実寸タッチ画面 <span class="badge" id="fpsBadge">60 fps</span></div>
+        <span class="badge" id="touchFeedbackBadge">タッチ待機中</span>
+      </div>
+
+      <div class="viewport-2d" id="viewport2d">
+        <div class="band2d-shell" id="band2dShell">
+          <div class="band2d-bezel">
+            <canvas id="face2dCanvas" width="120" height="294"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="touch-zones-hint">
+        <span class="hint-tag">上スワイプ: なでる</span>
+        <span class="hint-tag">中央連打: ツンツン(馴化)</span>
+        <span class="hint-tag">下長押し: 温め鼓動</span>
+      </div>
+
+      <div class="status-line">
+        <span>ログ: <strong id="actionLog">GrokBot 25表情 120Hz モーフィング稼働中</strong></span>
+        <span id="habBadge">馴化H: 0.00</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lower Panel: GrokBot + ALife Scenarios & Brain Monitor -->
+  <div class="lower-grid">
+    <!-- Left: GrokBot Motions + ALife Scenarios + Moods -->
+    <div class="pane">
+      <div class="section-label">
+        <span>GrokBot 移植アクション（care-prototype 由来）</span>
+        <button class="pill-btn" id="resetBtn" style="padding:2px 7px;font-size:10px;">リセット</button>
+      </div>
+      <div class="btn-grid" id="grokBtns">
+        <button class="action-btn gb" data-gb="spin">🔄 360° 球面スピン</button>
+        <button class="action-btn gb" data-gb="nod">↕ うなずき Nod</button>
+        <button class="action-btn gb" data-gb="bounce">⬆ ぴょん Bounce</button>
+        <button class="action-btn gb" data-gb="state:thinking">💭 Thinking</button>
+        <button class="action-btn gb" data-gb="state:searching">🔎 Searching</button>
+        <button class="action-btn gb" data-gb="state:suspicious">🤨 Suspicious</button>
+        <button class="action-btn gb" data-gb="state:celebrate">🎉 Celebrate</button>
+        <button class="action-btn gb" data-gb="state:listening">👂 Listening</button>
+      </div>
+
+      <div class="section-label" style="margin-top:3px;">
+        <span>GrokBot 25 表情リング直接テスト（E00〜E24・120Hz バネ補間）</span>
+        <span style="font-family:var(--mono);font-size:10px;" id="gbExprBadge">E00 (AUTO)</span>
+      </div>
+      <div class="grok-expr-strip" id="gbExprStrip"></div>
+
+      <div class="section-label" style="margin-top:3px;">
+        <span>ALife センサー挙動シナリオ（Band 10 特化）</span>
+      </div>
+      <div class="btn-grid" id="scenarioBtns">
+        <button class="action-btn" data-act="shake">🌀 シェイク</button>
+        <button class="action-btn" data-act="soothe">🤲 そっと介抱</button>
+        <button class="action-btn" data-act="walk">🚶 歩行並走</button>
+        <button class="action-btn" data-act="run">🏃 ランニング</button>
+        <button class="action-btn" data-act="charge">⚡ 充電ごはん</button>
+        <button class="action-btn" data-act="sneeze">🤧 くしゃみ</button>
+        <button class="action-btn" data-act="desk">🪵 机置き放置</button>
+        <button class="action-btn" data-act="pickup">👋 お出迎え</button>
+        <button class="action-btn" data-act="knock">✊ 窓ノック</button>
+        <button class="action-btn" data-act="peek">👀 覗き見</button>
+      </div>
+
+      <div class="section-label" style="margin-top:3px;">
+        <span>汎用表情プリセット ＆ 重力傾き（VOR）</span>
+        <span style="font-family:var(--mono);font-size:10px;" id="moodBadge">AUTO</span>
+      </div>
+      <div class="btn-grid" id="moodBtns">
+        <button class="pill-btn active" data-mood="auto">Auto</button>
+        <button class="pill-btn" data-mood="normal">Normal</button>
+        <button class="pill-btn" data-mood="happy">Happy</button>
+        <button class="pill-btn" data-mood="glee">Glee ^ ^</button>
+        <button class="pill-btn" data-mood="love">Love ♥</button>
+        <button class="pill-btn" data-mood="wink">Wink</button>
+        <button class="pill-btn" data-mood="surprised">Surprised</button>
+        <button class="pill-btn" data-mood="angry">Angry</button>
+        <button class="pill-btn" data-mood="sad">Sad</button>
+        <button class="pill-btn" data-mood="sleepy">Sleepy</button>
+        <button class="pill-btn" data-mood="dizzy">Dizzy @</button>
+        <button class="pill-btn" data-mood="shy">Shy</button>
+      </div>
+
+      <div class="slider-row" style="margin-top:3px;">
+        <span>左右傾き Roll</span>
+        <input type="range" id="rollSlider" min="-70" max="70" value="0">
+        <span class="val" id="rollVal">0°</span>
+      </div>
+      <div class="slider-row">
+        <span>前後傾き Pitch</span>
+        <input type="range" id="pitchSlider" min="-70" max="70" value="0">
+        <span class="val" id="pitchVal">0°</span>
+      </div>
+    </div>
+
+    <!-- Right: PAD, Homeostasis, 4-Axis Personality & LRA Haptic Waveform -->
+    <div class="pane">
+      <div class="section-label">
+        <span>人工生命 内部状態（PAD 感情空間 × ホメオスタシス）</span>
+        <span style="font-family:var(--mono);font-size:10px;" id="padText">P:+0.25 A:+0.10 D:+0.05</span>
+      </div>
+      <div class="telem-top">
+        <canvas id="padCanvas" width="104" height="104"></canvas>
+        <div class="meter-list">
+          <div class="meter"><span class="meter-label">元気</span><div class="meter-track"><div class="meter-fill" id="mEnergy" style="background:#22c55e;"></div></div><span class="meter-num" id="vEnergy">82%</span></div>
+          <div class="meter"><span class="meter-label">眠気</span><div class="meter-track"><div class="meter-fill" id="mSleep" style="background:#818cf8;"></div></div><span class="meter-num" id="vSleep">18%</span></div>
+          <div class="meter"><span class="meter-label">退屈/寂しさ</span><div class="meter-track"><div class="meter-fill" id="mBored" style="background:#38bdf8;"></div></div><span class="meter-num" id="vBored">24%</span></div>
+          <div class="meter"><span class="meter-label">めまい</span><div class="meter-track"><div class="meter-fill" id="mDizzy" style="background:#f59e0b;"></div></div><span class="meter-num" id="vDizzy">0%</span></div>
+          <div class="meter"><span class="meter-label">なつき度</span><div class="meter-track"><div class="meter-fill" id="mAff" style="background:#f472b6;"></div></div><span class="meter-num" id="vAff">55%</span></div>
+          <div class="meter"><span class="meter-label">馴化(飽き)</span><div class="meter-track"><div class="meter-fill" id="mHab" style="background:#fb7185;"></div></div><span class="meter-num" id="vHab">0%</span></div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:4px;">
+        <span>4軸性格分化（Moflin 式）</span>
+      </div>
+      <div class="traits-grid">
+        <div class="slider-row"><span>陽気</span><input type="range" id="trCheer" min="0" max="100" value="65"><span class="val" id="trCheerV">0.65</span></div>
+        <div class="slider-row"><span>活発</span><input type="range" id="trEnerg" min="0" max="100" value="55"><span class="val" id="trEnergV">0.55</span></div>
+        <div class="slider-row"><span>シャイ</span><input type="range" id="trShy" min="0" max="100" value="25"><span class="val" id="trShyV">0.25</span></div>
+        <div class="slider-row"><span>甘えん坊</span><input type="range" id="trAff" min="0" max="100" value="70"><span class="val" id="trAffV">0.70</span></div>
+      </div>
+
+      <div class="section-label" style="margin-top:4px;">
+        <span>LRA リニアモーター触覚波形</span>
+        <span style="font-family:var(--mono);font-size:10px;" id="hapticName">IDLE (60 BPM 待機)</span>
+      </div>
+      <canvas id="hapticCanvas" width="380" height="48"></canvas>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+
+if (window.self === window.top) document.body.classList.add('standalone');
+
+/* ============================================================================
+ * 0. GROKBOT-WEB DATA (BSD-3-Clause, ported from novelsavage/care-prototype)
+ *    25 eye expressions x 2 eyes x 48-point closed rings (228.541 face space)
+ * ============================================================================ */
+const GROK_RINGS = [[[130.4,46.0,132.7,46.2,135.0,46.8,137.1,47.8,139.0,49.3,140.5,51.1,141.7,53.1,142.7,55.2,143.8,57.4,144.8,59.5,145.8,61.6,146.8,63.8,147.8,65.9,148.7,68.1,149.6,70.2,150.5,72.4,151.4,74.6,152.0,76.9,152.1,79.3,151.6,81.6,150.6,83.7,149.0,85.5,147.1,86.8,144.9,87.6,142.6,87.9,140.2,87.7,138.0,87.0,135.9,85.8,134.2,84.2,132.8,82.3,131.7,80.2,130.8,78.1,129.9,75.9,128.9,73.7,128,71.6,127.0,69.4,126.0,67.3,125.0,65.1,124.0,63.0,122.9,60.9,121.9,58.8,121.0,56.6,120.7,54.3,121.1,51.9,122.2,49.8,123.8,48.1,125.8,46.9,128.0,46.2],[176.6,37.1,178.7,37.6,180.7,38.5,182.5,39.6,184.2,41.0,185.7,42.6,187.0,44.3,188.2,46.1,189.3,48.0,190.3,50.0,191.3,51.9,192.2,53.8,193.2,55.8,194.1,57.8,194.9,59.8,195.7,61.8,196.5,63.8,197.3,65.8,198.0,67.9,198.5,70.0,198.6,72.2,198.4,74.3,197.6,76.3,195.9,77.7,193.8,78.1,191.7,77.7,189.8,76.7,188.0,75.4,186.5,73.8,185.3,72.0,184.2,70.1,183.4,68.1,182.6,66.1,181.9,64.1,181.1,62.0,180.2,60.0,179.4,58.0,178.5,56.1,177.6,54.1,176.6,52.1,175.6,50.2,174.6,48.3,173.5,46.4,172.5,44.5,171.9,42.4,171.8,40.3,172.6,38.3,174.4,37.2]],[[86.1,124.8,89.2,124.9,92.1,125.8,94.7,127.3,96.9,129.4,98.5,131.9,99.5,134.8,100.1,137.7,100.6,140.7,101.0,143.7,101.5,146.7,102.1,149.7,102.6,152.7,103.2,155.6,103.8,158.6,104.4,161.6,105.1,164.5,105.8,167.5,106.5,170.4,106.7,173.4,106.0,176.4,104.4,178.9,102.0,180.8,99.3,182.0,96.3,182.5,93.2,182.2,90.3,181.4,87.7,180.0,85.3,178.1,83.5,175.7,82.4,172.9,81.7,170.0,81.0,167,80.3,164.1,79.7,161.1,79.1,158.1,78.5,155.1,77.9,152.2,77.4,149.2,76.9,146.2,76.4,143.2,75.9,140.2,75.6,137.2,75.7,134.2,76.6,131.3,78.2,128.8,80.5,126.7,83.2,125.4],[147.2,112.9,150.2,113.1,153.1,114.2,155.5,115.9,157.5,118.3,158.7,121.0,159.5,123.9,160.2,126.9,160.9,129.8,161.5,132.8,162.2,135.8,162.7,138.7,163.3,141.7,163.9,144.7,164.4,147.7,164.9,150.7,165.4,153.7,165.8,156.7,165.8,159.7,165.0,162.6,163.6,165.3,161.6,167.6,159.2,169.4,156.5,170.8,153.6,171.5,150.6,171.4,147.7,170.5,145.2,168.8,143.4,166.3,142.6,163.4,142.1,160.4,141.6,157.5,141.1,154.5,140.6,151.5,140.0,148.5,139.5,145.5,138.9,142.6,138.2,139.6,137.6,136.6,136.9,133.7,136.2,130.7,135.6,127.8,135.5,124.8,136.1,121.8,137.3,119.0,139.2,116.7,141.5,114.7,144.3,113.4]],[[104.8,104.1,109.4,104.9,113.6,106.7,117.3,109.5,120.2,113.1,122.2,117.2,123.2,121.8,122.9,126.4,121.9,130.9,120.6,135.3,119.4,139.8,118.2,144.3,116.9,148.7,115.7,153.2,114.6,157.7,113.4,162.2,112.2,166.7,111.1,171.2,110.0,175.7,108.9,180.1,107.0,184.3,103.8,187.7,99.8,189.9,95.2,190.9,90.6,190.9,86.1,190.0,81.9,188.2,78.0,185.5,74.9,182.2,72.6,178.2,71.5,173.7,71.9,169.1,73.0,164.6,74.1,160.1,75.3,155.6,76.4,151.1,77.6,146.6,78.8,142.2,80.0,137.7,81.2,133.2,82.4,128.8,83.7,124.3,84.9,119.8,86.3,115.4,88.7,111.5,91.9,108.2,95.8,105.7,100.2,104.3],[174.3,115.5,178.6,116.5,182.4,118.9,185.3,122.2,187.2,126.2,188.1,130.6,188.1,135.0,187.5,139.4,186.9,143.8,186.1,148.2,185.2,152.6,184.3,157.0,183.2,161.3,182.1,165.6,180.8,169.9,179.4,174.1,177.9,178.3,176.3,182.5,174.5,186.6,172.2,190.3,169.2,193.7,165.7,196.5,161.8,198.6,157.7,200.2,153.3,200.9,148.8,200.7,144.7,199.2,141.5,196.1,140.2,191.9,140.8,187.5,142.5,183.4,144.2,179.3,145.7,175.1,147.2,170.9,148.5,166.6,149.7,162.3,150.8,158.0,151.8,153.7,152.7,149.3,153.5,144.9,154.2,140.5,154.8,136.1,155.6,131.7,156.9,127.5,159.2,123.6,162.1,120.3,165.7,117.7,169.8,116]],[[44.7,103.3,48.0,103.9,51.0,105.0,53.9,106.6,56.6,108.6,59.0,110.8,61.1,113.3,62.9,116.1,64.5,119.0,65.8,122.0,66.8,125.1,67.5,128.3,67.9,131.6,68.1,134.9,67.9,138.2,67.4,141.4,66.6,144.6,65.3,147.7,63.7,150.5,61.7,153.1,59.3,155.4,56.5,157.2,53.5,158.4,50.3,159.1,47,159.1,43.8,158.5,40.7,157.4,37.8,155.8,35.1,153.9,32.8,151.6,30.6,149.1,28.8,146.4,27.2,143.5,25.9,140.4,24.9,137.3,24.2,134.1,23.8,130.8,23.6,127.5,23.8,124.3,24.3,121.0,25.2,117.8,26.4,114.8,28,111.9,30.0,109.3,32.4,107.1,35.2,105.3,38.2,104.0,41.4,103.4],[114.6,83.6,118.3,83.9,121.9,84.6,125.4,85.8,128.8,87.4,131.9,89.4,134.7,91.8,137.1,94.6,139.2,97.6,140.8,100.9,142.1,104.4,142.8,108.0,143.1,111.7,142.8,115.4,142.1,119.0,140.9,122.5,139.3,125.9,137.3,129.0,134.9,131.8,132.1,134.2,129.1,136.3,125.8,137.9,122.2,139.1,118.6,139.9,114.9,140.1,111.2,139.9,107.6,139.1,104.1,138.0,100.8,136.4,97.7,134.3,94.9,131.9,92.4,129.2,90.4,126.1,88.7,122.8,87.5,119.3,86.8,115.7,86.5,112.0,86.7,108.3,87.4,104.7,88.6,101.2,90.2,97.9,92.3,94.8,94.7,92.0,97.5,89.5,100.5,87.5,103.8,85.8,107.3,84.6,110.9,83.9]],[[90.4,99.2,93.1,99.3,95.7,99.8,98.4,100.3,101,100.8,103.6,101.3,106.3,101.8,108.9,102.4,111.5,102.9,114.2,103.4,116.8,103.9,119.4,104.5,122.1,105,124.7,105.5,127.3,106.1,129.9,106.6,132.6,107.1,135.2,107.7,137.7,108.7,139.5,110.7,140.4,113.1,140.4,115.8,139.3,118.3,137.5,120.2,135,121.1,132.3,121.1,129.7,120.6,127.1,120,124.5,119.5,121.8,118.9,119.2,118.4,116.6,117.9,113.9,117.3,111.3,116.8,108.7,116.3,106.0,115.8,103.4,115.3,100.8,114.8,98.1,114.3,95.5,113.8,92.9,113.2,90.2,112.7,87.8,111.7,85.9,109.7,85.0,107.2,85.1,104.6,86.1,102.1,88.0,100.2],[156.6,112.6,158.9,112.7,161.2,113.2,163.4,113.6,165.7,114.1,168.0,114.6,170.3,115.1,172.5,115.6,174.8,116.1,177.1,116.6,179.3,117.1,181.6,117.6,183.9,118.2,186.1,118.7,188.4,119.2,190.7,119.7,192.9,120.2,195.1,121.0,196.7,122.6,197.4,124.8,197.5,127.1,197.1,129.4,196.1,131.5,194.5,133.2,192.3,134.0,190.0,133.7,187.8,133.1,185.5,132.6,183.3,132.1,181.0,131.5,178.7,131.0,176.4,130.5,174.2,130.0,171.9,129.5,169.6,129.1,167.4,128.6,165.1,128.1,162.8,127.6,160.6,127.1,158.3,126.6,156.0,126.0,153.9,125.1,152.3,123.5,151.3,121.4,151.1,119.1,151.5,116.8,152.7,114.8,154.4,113.3]],[[79.9,130.4,83.1,130.6,86.1,131.4,88.9,132.9,91.3,134.9,93.2,137.5,94.4,140.3,95.1,143.4,95.7,146.5,96.2,149.6,96.8,152.7,97.4,155.8,98.0,158.9,98.7,162.0,99.4,165.0,100.2,168.1,101.0,171.2,101.8,174.2,102.6,177.2,103.0,180.3,102.3,183.4,100.7,186.0,98.2,188.0,95.3,189.2,92.2,189.6,89.0,189.4,86.0,188.6,83.2,187.2,80.6,185.3,78.5,183.0,77.0,180.2,76.1,177.2,75.3,174.2,74.5,171.1,73.7,168.1,73.0,165.0,72.3,161.9,71.7,158.8,71.1,155.8,70.5,152.7,69.9,149.6,69.4,146.4,69.0,143.3,69.1,140.2,70.0,137.2,71.7,134.5,74.0,132.4,76.9,131.0],[168.9,136.3,171.3,137.0,173.0,138.8,173.7,141.1,173.4,143.6,172.2,145.8,170.4,147.5,168.2,148.6,165.9,149.4,163.6,150.3,161.2,151.2,158.9,152.0,156.6,152.8,154.2,153.7,151.8,154.4,149.5,155.2,147.1,155.9,144.7,156.7,142.3,157.3,139.9,158.0,137.6,158.7,135.1,159.3,132.7,159.9,130.3,160.4,127.8,160.5,125.5,159.7,123.8,158.0,122.9,155.7,123.1,153.2,124.4,151.1,126.3,149.6,128.7,148.8,131.1,148.2,133.5,147.6,135.9,147.0,138.3,146.3,140.7,145.7,143.1,144.9,145.5,144.2,147.8,143.5,150.2,142.7,152.6,141.9,154.9,141.2,157.2,140.3,159.6,139.5,161.9,138.6,164.2,137.7,166.5,136.8]],[[119.8,105.3,121.9,105.4,124.0,105.9,126,106.7,127.8,107.9,129.3,109.5,130.4,111.3,131.3,113.2,131.7,115.3,131.8,117.5,131.5,119.6,131.1,121.7,130.7,123.8,130.3,125.9,129.9,128.0,129.5,130.1,129.1,132.2,128.6,134.3,128.0,136.4,127.0,138.3,125.6,140.0,124.0,141.4,122.1,142.4,120.1,143.2,118,143.5,115.8,143.4,113.8,143,111.8,142.2,110.0,140.9,108.5,139.4,107.4,137.6,106.5,135.6,106.1,133.5,106.1,131.4,106.3,129.2,106.8,127.1,107.2,125.0,107.6,122.9,108.0,120.8,108.5,118.7,108.8,116.6,109.2,114.5,109.9,112.4,110.8,110.5,112.2,108.8,113.8,107.4,115.7,106.4,117.7,105.7],[174.7,114.1,176.7,114.6,178.5,115.5,180.0,116.9,181.3,118.5,182.2,120.3,182.7,122.3,182.9,124.3,182.8,126.4,182.6,128.4,182.2,130.4,181.9,132.4,181.5,134.4,181.2,136.4,180.8,138.4,180.3,140.4,179.8,142.4,179.2,144.3,178.3,146.2,177.1,147.8,175.7,149.3,174.1,150.5,172.3,151.4,170.3,152.0,168.3,152.1,166.3,151.7,164.4,150.8,162.9,149.5,161.7,147.9,160.8,146.1,160.4,144.1,160.3,142.0,160.5,140.0,161.0,138.0,161.4,136.0,161.8,134.0,162.2,132.0,162.6,130.0,162.9,128.0,163.2,126,163.6,124,164.1,122.0,164.9,120.2,166.0,118.4,167.3,116.9,168.9,115.6,170.7,114.7,172.7,114.2]],[[105.7,72.6,108.8,72.8,111.8,73.8,114.3,75.6,116.4,77.9,118.4,80.3,120.5,82.7,122.5,85.0,124.5,87.4,126.5,89.8,128.5,92.2,130.5,94.6,132.4,97.0,134.4,99.4,136.4,101.8,138.4,104.2,140.3,106.7,141.8,109.4,142.7,112.4,142.6,115.5,141.8,118.5,140.2,121.2,137.9,123.3,135.2,124.7,132.1,125.3,129.0,125.0,126.1,123.9,123.7,121.9,121.6,119.6,119.7,117.2,117.7,114.8,115.7,112.3,113.8,109.9,111.8,107.5,109.8,105.1,107.8,102.7,105.8,100.3,103.8,98.0,101.7,95.6,99.7,93.2,97.6,90.9,95.9,88.3,95.0,85.3,94.9,82.2,95.8,79.3,97.6,76.7,99.9,74.6,102.7,73.2],[176.7,63.8,179.5,64.4,182.0,65.8,184.2,67.8,185.8,70.1,187.1,72.7,187.8,75.5,187.8,78.4,187.2,81.2,186.6,84.0,185.9,86.8,185.2,89.6,184.4,92.4,183.6,95.1,182.8,97.9,181.9,100.6,181.0,103.4,180.0,106.1,179.0,108.8,178.0,111.5,176.9,114.2,175.5,116.7,173.5,118.7,171,120.1,168.2,120.7,165.3,120.3,162.8,119.0,160.6,117.1,159.0,114.7,158,112.0,157.6,109.2,158.0,106.3,158.8,103.6,159.9,100.9,160.9,98.2,161.8,95.5,162.8,92.8,163.7,90.0,164.6,87.3,165.4,84.5,166.2,81.8,167.0,79.0,167.7,76.2,168.4,73.4,169,70.6,169.8,67.8,171.4,65.5,173.9,64.0]],[[64.1,83.4,66.7,84.1,68.9,85.5,70.6,87.6,71.6,90.0,71.9,92.7,71.5,95.3,70.5,97.8,69.1,100.0,67.4,102.0,65.6,104.1,64.0,106.1,62.3,108.2,60.6,110.3,59,112.4,57.4,114.5,55.8,116.7,54.3,118.8,52.8,121,51.3,123.2,49.9,125.5,48.4,127.7,46.7,129.7,44.4,131.0,41.7,131.2,39.2,130.4,37.2,128.7,35.6,126.5,34.6,124.1,34.2,121.5,34.3,118.8,34.9,116.2,36.1,113.9,37.5,111.6,39.0,109.4,40.5,107.2,42.1,105.0,43.6,102.9,45.2,100.7,46.8,98.6,48.4,96.5,50.1,94.4,51.7,92.3,53.5,90.3,55.2,88.3,56.9,86.3,59.0,84.7,61.5,83.7],[104.2,93.1,107.0,93.8,109.4,95.2,111.3,97.3,112.6,99.8,113.4,102.6,114.1,105.3,114.9,108.1,115.6,110.8,116.4,113.5,117.1,116.3,117.9,119.0,118.7,121.8,119.5,124.5,120.2,127.2,121.0,129.9,121.8,132.7,122.6,135.4,123.0,138.2,122.6,141.0,121.3,143.6,119.4,145.7,117.0,147.2,114.3,148.0,111.5,148.1,108.8,147.4,106.3,146.0,104.4,144.0,103.1,141.4,102.2,138.7,101.4,136,100.7,133.3,99.9,130.5,99.1,127.8,98.3,125.1,97.5,122.3,96.8,119.6,96.0,116.8,95.3,114.1,94.5,111.4,93.8,108.6,93.0,105.9,92.7,103.1,93.2,100.3,94.4,97.7,96.3,95.6,98.7,94.1,101.4,93.2]],[[108.1,135.9,111.1,136.1,114.1,136.6,117.0,137.4,119.7,138.6,122.3,140.0,124.7,141.8,126.9,143.9,128.7,146.2,130.3,148.8,131.4,151.6,132.2,154.4,132.6,157.4,132.5,160.4,131.9,163.3,131.0,166.2,129.6,168.8,127.9,171.3,125.8,173.5,123.5,175.3,121.0,176.9,118.2,178.1,115.4,179,112.4,179.5,109.4,179.7,106.4,179.5,103.5,179.0,100.6,178.2,97.9,177.1,95.3,175.6,92.9,173.8,90.7,171.7,88.8,169.4,87.3,166.8,86.1,164.1,85.3,161.2,85.0,158.2,85.1,155.2,85.6,152.3,86.6,149.4,88.0,146.8,89.7,144.3,91.7,142.1,94.1,140.2,96.6,138.7,99.3,137.5,102.2,136.6,105.2,136.1],[175.7,128.8,177.2,128.8,178.6,129.1,180.0,129.7,181.3,130.4,182.4,131.4,183.4,132.6,184.1,133.8,184.7,135.2,185.1,136.7,185.2,138.2,185.3,139.6,185.1,141.1,184.8,142.6,184.4,144.0,183.8,145.4,183.2,146.7,182.3,148.0,181.4,149.1,180.3,150.2,179.2,151.1,177.9,151.9,176.5,152.5,175.1,152.9,173.6,153.1,172.1,153.1,170.7,152.8,169.3,152.2,168.0,151.5,166.9,150.5,165.9,149.3,165.2,148.1,164.6,146.7,164.2,145.2,164.1,143.8,164.0,142.3,164.2,140.8,164.4,139.3,164.9,137.9,165.4,136.5,166.1,135.2,167.0,133.9,167.9,132.8,169.0,131.8,170.1,130.8,171.4,130.0,172.8,129.4,174.2,129.0]],[[103.4,78.2,106.6,78.4,109.6,79.3,112.3,80.9,114.4,83.3,115.9,86.1,116.5,89.2,116.3,92.4,115.6,95.5,114.9,98.5,114.1,101.6,113.4,104.7,112.6,107.8,111.9,110.9,111.2,114.0,110.5,117.1,109.8,120.2,109.2,123.3,108.5,126.4,107.8,129.5,106.8,132.5,105.0,135.2,102.7,137.2,99.8,138.6,96.7,139.2,93.5,139.0,90.5,137.9,87.9,136.2,85.7,133.9,84.2,131.1,83.5,128.1,83.5,124.9,84,121.7,84.7,118.6,85.4,115.5,86.1,112.4,86.8,109.3,87.5,106.2,88.2,103.2,88.9,100.0,89.7,97.0,90.4,93.9,91.2,90.8,92.0,87.7,93.1,84.8,95.0,82.2,97.4,80.2,100.3,78.9],[162.0,91.6,165.1,92,167.9,93.3,170.3,95.2,172.2,97.7,173.5,100.5,174.1,103.6,173.9,106.7,173.4,109.8,172.9,112.8,172.3,115.9,171.7,119.0,171.1,122.0,170.4,125.1,169.7,128.1,168.9,131.1,168.1,134.1,167.3,137.2,166.5,140.2,165.6,143.1,164.3,146.0,162.5,148.5,160.2,150.5,157.4,151.9,154.3,152.6,151.2,152.4,148.3,151.4,145.8,149.5,144.0,147.0,142.9,144.1,142.7,141.0,143.2,137.9,144.1,134.9,144.9,131.9,145.8,128.9,146.5,125.9,147.3,122.9,148.0,119.8,148.7,116.8,149.3,113.7,149.9,110.7,150.5,107.6,151.1,104.5,151.6,101.5,152.4,98.5,154,95.8,156.2,93.6,158.9,92.1]],[[47.2,91.0,51.6,92.5,55.3,95.3,58.0,99.0,59.7,103.3,60.6,107.8,61.3,112.4,62.1,117.0,63.1,121.5,64.1,126.0,65.3,130.5,66.6,134.9,68.0,139.3,69.4,143.7,71.0,148.1,72.8,152.4,74.6,156.6,76.5,160.8,78.1,165.2,78.5,169.8,77.6,174.3,75.2,178.2,71.4,180.9,67.0,181.9,62.4,181.6,58.0,180.1,54.0,177.7,50.6,174.6,47.8,170.9,45.6,166.8,43.7,162.6,42.0,158.3,40.3,154.0,38.7,149.7,37.3,145.3,35.9,140.8,34.7,136.4,33.6,131.9,32.5,127.4,31.6,122.8,30.9,118.3,30.2,113.7,30.1,109.1,30.9,104.5,32.5,100.2,35.0,96.3,38.4,93.2,42.6,91.3],[108.9,73.4,113.8,73.6,118.4,75.0,122.5,77.6,125.8,81.1,128.1,85.3,129.7,89.9,131.0,94.6,132.4,99.2,133.8,103.9,135.2,108.5,136.6,113.2,138.0,117.8,139.4,122.5,140.7,127.1,142.1,131.8,143.5,136.4,144.8,141.1,145.5,145.9,144.9,150.7,143.1,155.1,140.2,159.0,136.4,162.0,132,164.1,127.3,165.0,122.4,164.9,117.8,163.5,113.7,160.9,110.4,157.4,108.2,153.1,106.7,148.5,105.4,143.8,104.0,139.2,102.6,134.5,101.2,129.9,99.9,125.2,98.5,120.6,97.1,115.9,95.7,111.3,94.3,106.6,92.9,102,91.5,97.4,90.8,92.6,91.4,87.8,93.1,83.3,96.0,79.4,99.8,76.3,104.2,74.3]],[[102.9,129.6,106.4,130.0,109.8,130.8,113.2,131.9,116.4,133.5,119.4,135.4,122.1,137.7,124.6,140.3,126.6,143.2,128.3,146.3,129.6,149.6,130.4,153.1,130.7,156.6,130.4,160.2,129.7,163.6,128.4,167.0,126.7,170.1,124.5,172.9,122.0,175.4,119.2,177.5,116.1,179.2,112.8,180.5,109.3,181.4,105.8,181.8,102.2,181.8,98.7,181.4,95.2,180.6,91.9,179.4,88.7,177.9,85.7,176.0,83.0,173.7,80.5,171.1,78.5,168.2,76.8,165.1,75.5,161.8,74.7,158.3,74.4,154.8,74.7,151.2,75.4,147.8,76.7,144.4,78.4,141.3,80.5,138.5,83.1,136.0,85.9,133.9,89.0,132.1,92.3,130.8,95.8,130.0,99.3,129.6],[180.4,141.1,183.6,141.1,186.7,141.7,189.7,142.9,192.3,144.6,194.4,147.0,196,149.7,197,152.7,197.5,155.9,197.5,159.0,197.2,162.2,196.4,165.3,195.4,168.3,194.1,171.2,192.5,173.9,190.7,176.6,188.8,179.0,186.6,181.3,184.2,183.5,181.7,185.4,179.1,187.1,176.2,188.6,173.3,189.7,170.2,190.5,167.1,190.9,163.9,190.9,160.8,190.3,157.8,189.2,155.2,187.4,153.1,185.0,151.5,182.3,150.5,179.3,150.0,176.2,150,173.0,150.4,169.8,151.1,166.7,152.1,163.7,153.4,160.8,155.0,158.1,156.8,155.5,158.7,153.0,160.9,150.7,163.2,148.5,165.8,146.6,168.4,144.9,171.3,143.4,174.2,142.3,177.3,141.5]],[[86.0,131.3,88.4,131.7,90.5,132.9,92.1,134.7,93.0,137.0,93.2,139.4,92.4,141.7,90.8,143.5,88.6,144.5,86.2,145.0,83.8,145.3,81.4,145.7,79.0,146.1,76.5,146.4,74.1,146.8,71.7,147.2,69.3,147.5,66.9,147.8,64.5,148.2,62.0,148.5,59.6,148.8,57.2,149.0,54.8,149.3,52.3,149.5,49.9,149.7,47.5,149.3,45.5,147.9,44.0,146.0,43.1,143.7,42.9,141.3,43.4,139.0,45.0,137.2,47.3,136.4,49.8,136.2,52.2,136.0,54.6,135.7,57.0,135.4,59.5,135.2,61.9,134.8,64.3,134.5,66.7,134.2,69.1,133.9,71.6,133.5,74.0,133.2,76.4,132.8,78.8,132.4,81.2,132.1,83.6,131.7],[153.4,116.8,155.9,117.7,157.8,119.6,158.7,122.0,158.7,124.7,157.8,127.2,156.1,129.2,153.7,130.3,151.1,131,148.6,131.7,146.0,132.3,143.4,133.0,140.8,133.6,138.2,134.3,135.7,134.9,133.1,135.5,130.5,136.2,127.9,136.8,125.3,137.4,122.7,137.9,120.1,138.5,117.5,139.1,114.9,139.6,112.3,140.1,109.6,140.1,107.2,139.1,105.3,137.3,104.2,134.9,104.1,132.2,105.0,129.8,106.9,127.9,109.3,126.9,112.0,126.3,114.6,125.8,117.2,125.2,119.8,124.7,122.4,124.1,125.0,123.5,127.6,122.9,130.2,122.3,132.7,121.7,135.3,121.0,137.9,120.4,140.5,119.8,143.1,119.1,145.7,118.4,148.2,117.8,150.8,117.0]],[[83.4,65.8,86.6,66.4,89.6,67.9,92,70.1,93.7,73.0,94.5,76.2,94.3,79.5,93.6,82.7,92.8,85.9,92.0,89.1,91.3,92.4,90.6,95.6,89.9,98.8,89.2,102.1,88.6,105.3,88.0,108.6,87.5,111.9,87.0,115.2,86.5,118.4,85.7,121.6,84.1,124.5,81.9,127.0,79.1,128.8,76.0,129.8,72.7,129.9,69.5,129.1,66.6,127.5,64.2,125.2,62.5,122.4,61.4,119.2,61.1,116.0,61.4,112.7,61.9,109.4,62.5,106.1,63.0,102.9,63.6,99.6,64.2,96.4,64.9,93.1,65.6,89.9,66.3,86.6,67.1,83.4,67.9,80.2,68.7,77,69.9,73.9,71.7,71.1,74.1,68.9,76.9,67.2,80.1,66.1],[119.5,99.2,122.0,99.3,124.4,99.8,126.9,100.3,129.4,100.9,131.8,101.4,134.3,101.9,136.7,102.4,139.2,103.0,141.6,103.5,144.1,104.1,146.5,104.6,149.0,105.2,151.4,105.7,153.9,106.3,156.3,106.9,158.8,107.5,161.2,108.0,163.5,109.0,165.2,110.9,165.9,113.2,165.9,115.7,164.9,118.0,163.2,119.8,160.8,120.5,158.3,120.3,155.9,119.7,153.4,119.1,151.0,118.5,148.6,117.9,146.1,117.4,143.7,116.8,141.2,116.3,138.8,115.7,136.3,115.2,133.8,114.7,131.4,114.2,128.9,113.6,126.5,113.1,124.0,112.6,121.6,112.0,119.1,111.5,116.8,110.5,115.1,108.7,114.2,106.4,114.3,103.9,115.3,101.6,117.1,99.9]],[[168.7,85.7,170.7,86,172.6,86.8,174.4,87.8,175.9,89.2,177.1,90.9,178.0,92.7,178.7,94.7,179.2,96.6,179.6,98.7,180.1,100.7,180.4,102.7,180.8,104.7,181.2,106.7,181.5,108.7,181.8,110.8,181.9,112.8,181.7,114.9,181.2,116.9,180.4,118.7,179.3,120.5,177.8,121.9,176.1,123.0,174.2,123.7,172.2,124.0,170.1,123.8,168.2,123.0,166.5,121.9,165.0,120.5,163.9,118.8,163.0,116.9,162.5,115.0,162.2,112.9,161.8,110.9,161.5,108.9,161.1,106.8,160.8,104.8,160.4,102.8,160.0,100.8,159.5,98.8,159.2,96.8,159.3,94.7,159.7,92.7,160.5,90.8,161.6,89.1,163.0,87.6,164.7,86.5,166.7,85.8],[206.6,78.2,208.3,78.8,209.8,79.9,211.0,81.2,212.0,82.7,212.8,84.3,213.5,86.0,214.1,87.8,214.5,89.5,214.9,91.3,215.3,93.1,215.7,94.9,216.0,96.7,216.4,98.5,216.6,100.3,216.9,102.1,217.1,103.9,217.2,105.7,217.3,107.5,217.1,109.3,216.8,111.1,216.2,112.8,215.3,114.4,214.0,115.8,212.3,116.3,210.6,116.0,209.1,114.9,208.0,113.5,207.1,111.9,206.4,110.2,206.0,108.4,205.6,106.6,205.3,104.8,205.1,103.0,204.8,101.2,204.6,99.4,204.2,97.6,203.9,95.8,203.5,94.0,203.1,92.3,202.7,90.5,202.3,88.7,202.1,86.9,202.1,85.1,202.3,83.3,202.8,81.5,203.5,79.9,204.8,78.6]],[[39.8,104.3,42.6,105.0,45.0,106.7,46.7,109.2,47.8,111.9,48.4,114.8,48.8,117.8,49.3,120.7,49.9,123.6,50.5,126.5,51.1,129.4,51.9,132.3,52.6,135.1,53.4,138.0,54.3,140.8,55.2,143.7,56.1,146.5,57.1,149.3,58.1,152.1,58.9,154.9,59.0,157.9,58.2,160.7,56.4,163.1,53.8,164.5,50.9,164.6,48.1,163.8,45.6,162.2,43.5,160.1,41.9,157.6,40.7,154.9,39.7,152.1,38.7,149.3,37.8,146.4,36.9,143.6,36.1,140.8,35.3,137.9,34.6,135.0,33.9,132.1,33.3,129.2,32.7,126.3,32.2,123.4,31.7,120.5,31.2,117.6,31.1,114.6,31.6,111.7,32.7,108.9,34.5,106.5,36.9,104.9],[109.0,125.7,111.9,126.2,114.6,127.4,117,129.2,118.8,131.5,120.0,134.2,120.3,137.2,119.8,140.1,118.6,142.8,116.8,145.2,114.8,147.4,112.9,149.7,110.9,151.9,109.0,154.2,107.0,156.4,105.0,158.6,103.0,160.8,101.1,163.1,99.1,165.3,97.1,167.5,95.1,169.7,93.0,171.9,90.7,173.7,87.9,174.7,84.9,174.8,82.0,174.2,79.3,173,76.9,171.2,75.0,169.0,73.7,166.3,73.3,163.4,73.7,160.4,75.2,157.9,77.2,155.6,79.2,153.4,81.2,151.2,83.2,149.0,85.2,146.8,87.1,144.6,89.1,142.3,91.1,140.1,93.0,137.9,95,135.6,97.0,133.4,98.9,131.1,100.9,128.9,103.2,127.1,106.0,126.0]],[[115.4,87.6,118.2,88.2,120.7,89.6,122.7,91.6,124.0,94.1,124.6,96.9,124.4,99.7,123.7,102.5,122.9,105.2,122.1,107.9,121.3,110.7,120.6,113.4,119.8,116.1,119.0,118.9,118.2,121.6,117.5,124.3,116.7,127.1,116.0,129.8,115.2,132.6,114.5,135.3,113.3,137.9,111.5,140.1,109.1,141.7,106.4,142.5,103.6,142.6,100.8,141.9,98.3,140.5,96.3,138.5,95.0,136.0,94.4,133.3,94.6,130.4,95.2,127.7,96.0,124.9,96.8,122.2,97.5,119.5,98.3,116.7,99.1,114.0,99.8,111.2,100.6,108.5,101.4,105.8,102.2,103.0,103.0,100.3,103.7,97.5,104.5,94.8,105.7,92.2,107.5,90.0,109.9,88.5,112.6,87.7],[155.4,78.6,158.0,79.2,160.5,80.4,162.5,82.2,164.3,84.2,166.1,86.3,167.8,88.4,169.6,90.5,171.3,92.6,173.0,94.8,174.7,96.9,176.3,99.1,177.9,101.3,179.5,103.5,181.1,105.8,182.6,108.1,184.0,110.4,185.2,112.8,185.8,115.5,185.7,118.2,185.1,120.9,183.8,123.3,181.9,125.3,179.6,126.6,176.9,127.0,174.2,126.4,172.0,124.9,170.3,122.8,168.8,120.5,167.2,118.3,165.7,116.0,164.1,113.8,162.4,111.6,160.8,109.4,159.2,107.2,157.5,105.1,155.8,103.0,154.0,100.8,152.3,98.8,150.5,96.7,148.7,94.6,147.3,92.3,146.5,89.7,146.4,87.0,146.9,84.3,148.2,81.9,150.2,80.0,152.7,78.9]],[[92.7,76.2,95.8,76.6,98.7,77.3,101.6,78.5,104.2,80.1,106.6,82.0,108.8,84.2,110.6,86.6,112.1,89.3,113.2,92.2,113.9,95.2,114.2,98.2,114.2,101.3,113.7,104.3,112.9,107.3,111.7,110.1,110.2,112.7,108.3,115.2,106.1,117.3,103.7,119.2,101.1,120.8,98.3,122.1,95.3,123.0,92.3,123.4,89.2,123.5,86.2,123.2,83.2,122.4,80.4,121.2,77.7,119.7,75.3,117.8,73.2,115.6,71.3,113.1,69.9,110.5,68.8,107.6,68.0,104.6,67.7,101.6,67.8,98.5,68.2,95.5,69.0,92.5,70.2,89.7,71.8,87.0,73.7,84.6,75.8,82.4,78.2,80.5,80.9,78.9,83.7,77.7,86.6,76.8,89.6,76.3],[157.7,102.1,159.3,102.1,160.9,102.4,162.3,103.0,163.7,103.7,165.0,104.6,166.2,105.7,167.1,107.0,168.0,108.3,168.6,109.7,169.1,111.2,169.4,112.8,169.6,114.3,169.6,115.9,169.3,117.5,168.9,119.0,168.3,120.5,167.5,121.8,166.6,123.1,165.5,124.2,164.2,125.2,162.9,126.0,161.4,126.6,159.9,127.0,158.3,127.2,156.8,127.1,155.2,126.8,153.7,126.3,152.3,125.6,151.1,124.7,149.9,123.6,148.9,122.3,148.1,121.0,147.4,119.6,146.9,118.1,146.6,116.5,146.5,114.9,146.5,113.4,146.8,111.8,147.2,110.3,147.8,108.8,148.6,107.5,149.5,106.2,150.6,105.0,151.8,104.1,153.2,103.3,154.6,102.7,156.2,102.3]],[[58.0,112.0,61.0,112.3,63.8,113.4,66.2,115.3,68.1,117.7,69.4,120.4,70.1,123.4,70.6,126.4,71.1,129.4,71.6,132.4,72.2,135.4,72.8,138.4,73.4,141.4,74.1,144.3,74.8,147.3,75.6,150.3,76.4,153.2,77.3,156.1,78.2,159.0,78.7,162.0,78.4,165.1,77.3,167.9,75.2,170.1,72.5,171.5,69.5,171.9,66.5,171.4,63.7,170.3,61.2,168.6,59.0,166.4,57.4,163.9,56.2,161.1,55.3,158.2,54.5,155.2,53.7,152.3,53.0,149.3,52.2,146.3,51.6,143.4,50.9,140.4,50.3,137.4,49.8,134.4,49.3,131.4,48.8,128.4,48.4,125.4,48.4,122.3,49.1,119.4,50.4,116.7,52.5,114.4,55.0,112.8],[117.5,101.5,120.6,101.8,123.5,103.0,126.0,104.9,128.0,107.3,129.2,110.2,130.1,113.3,130.8,116.3,131.5,119.4,132.2,122.5,132.8,125.6,133.6,128.6,134.2,131.7,134.9,134.8,135.6,137.9,136.3,140.9,137.0,144,137.7,147.1,137.9,150.2,137.2,153.3,135.8,156.1,133.7,158.4,131.2,160.2,128.2,161.4,125.1,161.8,122.0,161.5,119.0,160.4,116.5,158.5,114.6,156.1,113.4,153.1,112.6,150.1,112.0,147,111.3,143.9,110.6,140.8,109.9,137.8,109.2,134.7,108.5,131.6,107.8,128.6,107.1,125.5,106.4,122.4,105.7,119.3,105.0,116.3,104.8,113.1,105.4,110.0,106.8,107.2,108.8,104.8,111.4,103.0,114.3,101.9]],[[113.8,120.1,118.2,120.8,122.3,122.4,126.0,125.0,128.9,128.3,131.0,132.2,132.1,136.6,132.1,141.0,131.2,145.4,129.9,149.7,128.7,154.0,127.4,158.3,126.2,162.6,124.9,166.8,123.6,171.1,122.3,175.4,121.0,179.7,119.8,184.0,118.5,188.2,117.0,192.5,114.8,196.4,111.5,199.3,107.4,201.1,103.0,202.0,98.6,202.0,94.2,201.2,90.0,199.7,86.1,197.5,82.8,194.5,80.4,190.7,79.3,186.4,79.9,182,81.2,177.7,82.6,173.5,83.9,169.2,85.2,164.9,86.5,160.6,87.8,156.4,89.0,152.1,90.3,147.8,91.5,143.5,92.8,139.2,94.0,134.9,95.5,130.7,97.9,127.0,101.2,123.9,105.0,121.6,109.3,120.4],[181.2,127.7,185.4,128.0,189.2,129.8,192.2,132.8,194.1,136.6,194.9,140.7,194.8,145.0,194.2,149.2,193.6,153.4,192.8,157.6,191.9,161.7,190.9,165.8,189.8,169.9,188.6,174.0,187.2,178.0,185.7,182.0,184.1,185.9,182.3,189.7,180.3,193.4,177.8,196.9,174.9,200.0,171.6,202.6,168,204.8,164.1,206.6,160.1,207.8,155.9,208.2,151.7,207.6,148.3,205.2,147.3,201.1,148.5,197.1,150.4,193.3,152.2,189.5,153.9,185.6,155.5,181.6,156.9,177.6,158.2,173.6,159.3,169.5,160.3,165.4,161.3,161.2,162.1,157.1,162.7,152.9,163.3,148.7,164.1,144.5,165.5,140.5,167.5,136.8,170.2,133.5,173.4,130.7,177.1,128.7]],[[52.4,111.9,55.8,112.3,59,113.2,62.1,114.6,65.0,116.3,67.6,118.4,70.0,120.7,72.2,123.3,74.0,126.1,75.6,129.1,76.9,132.2,77.9,135.4,78.6,138.7,78.9,142.0,78.9,145.4,78.5,148.7,77.6,152.0,76.4,155.1,74.7,158.0,72.7,160.7,70.2,163.0,67.4,164.8,64.3,166.1,61,166.8,57.6,166.9,54.3,166.5,51.1,165.6,48.0,164.2,45.1,162.5,42.5,160.4,40.0,158.1,37.9,155.5,36.0,152.7,34.5,149.7,33.2,146.6,32.2,143.4,31.5,140.1,31.2,136.8,31.2,133.4,31.6,130.1,32.4,126.8,33.7,123.7,35.3,120.8,37.4,118.1,39.9,115.8,42.7,114,45.8,112.7,49.1,112.0],[126.9,95.2,130.6,95.4,134.2,96.2,137.6,97.4,140.9,99.0,144.0,101.1,146.7,103.5,149.1,106.3,151.1,109.4,152.7,112.7,153.9,116.2,154.5,119.8,154.7,123.5,154.4,127.1,153.7,130.7,152.4,134.2,150.8,137.5,148.7,140.5,146.2,143.3,143.5,145.7,140.4,147.8,137.1,149.4,133.7,150.6,130.1,151.3,126.4,151.6,122.7,151.3,119.1,150.6,115.6,149.4,112.3,147.8,109.3,145.7,106.5,143.3,104.1,140.5,102.1,137.4,100.5,134.1,99.4,130.6,98.7,127.0,98.5,123.3,98.8,119.6,99.6,116.0,100.8,112.6,102.5,109.3,104.6,106.2,107.0,103.5,109.8,101.1,112.8,99.0,116.1,97.4,119.6,96.2,123.2,95.4]],[[72.3,79.3,74.9,79.6,77.5,79.9,80.1,80.2,82.7,80.6,85.3,80.9,87.9,81.3,90.5,81.6,93.0,82,95.6,82.4,98.2,82.8,100.8,83.2,103.4,83.6,105.9,84.1,108.5,84.5,111.1,84.9,113.7,85.4,116.0,86.6,117.8,88.5,118.7,90.9,118.6,93.5,117.5,95.8,115.6,97.6,113.2,98.6,110.6,98.6,108,98.1,105.4,97.6,102.8,97.2,100.3,96.8,97.7,96.3,95.1,95.9,92.5,95.5,90.0,95.1,87.4,94.8,84.8,94.4,82.2,94.1,79.6,93.7,77.0,93.4,74.4,93.1,71.8,92.8,69.2,92.5,66.8,91.7,65.0,89.8,64.2,87.3,64.5,84.8,65.6,82.4,67.4,80.5,69.7,79.5],[136.8,90.2,139.3,90.7,141.8,91.3,144.3,91.9,146.8,92.5,149.2,93.1,151.7,93.8,154.2,94.4,156.6,95.0,159.1,95.7,161.5,96.4,164.0,97.1,166.4,97.8,168.9,98.5,171.3,99.2,173.8,99.9,176.2,100.7,178.5,101.7,180.2,103.6,181.1,106.0,181.3,108.5,180.7,111.0,179.2,113.0,177.0,114.2,174.5,114.1,172.0,113.4,169.6,112.7,167.1,111.9,164.7,111.2,162.2,110.5,159.8,109.8,157.3,109.2,154.9,108.5,152.4,107.9,149.9,107.3,147.5,106.6,145.0,106.0,142.5,105.4,140.1,104.8,137.6,104.2,135.1,103.6,132.8,102.6,131.0,100.9,129.9,98.5,129.8,96.0,130.5,93.6,132.1,91.6,134.3,90.5]],[[107.0,116.2,110.3,116.7,113.3,118,115.8,120.0,117.9,122.5,119.3,125.5,120.0,128.6,120.5,131.9,121.0,135.1,121.5,138.3,122.1,141.5,122.6,144.8,123.1,148.0,123.7,151.2,124.2,154.4,124.8,157.7,125.4,160.9,126.0,164.1,126.0,167.3,125.2,170.5,123.5,173.3,121.1,175.5,118.3,177.0,115.1,177.9,111.8,178.0,108.6,177.6,105.6,176.4,102.9,174.6,100.7,172.1,99.3,169.2,98.6,166,98.0,162.8,97.5,159.6,96.9,156.3,96.4,153.1,95.8,149.9,95.3,146.7,94.8,143.4,94.3,140.2,93.8,137,93.3,133.8,92.8,130.5,93.0,127.3,93.9,124.2,95.5,121.3,97.9,119.1,100.7,117.4,103.8,116.4],[189.2,122.0,191.4,122.7,192.8,124.5,193.4,126.7,193.3,129.0,192.6,131.2,191.2,133.1,189.3,134.3,187.1,135.2,184.9,136,182.8,136.8,180.6,137.6,178.4,138.4,176.2,139.2,174.1,139.9,171.8,140.7,169.6,141.4,167.4,142.1,165.2,142.8,163.0,143.4,160.8,144.1,158.5,144.7,156.3,145.2,154.0,145.8,151.7,146.0,149.6,145.2,148.0,143.5,147.2,141.3,147.3,139,148.2,136.9,149.7,135.1,151.7,134.1,154.0,133.4,156.2,132.8,158.4,132.2,160.7,131.6,162.9,130.9,165.1,130.3,167.3,129.6,169.6,128.9,171.8,128.2,173.9,127.4,176.2,126.7,178.3,125.9,180.5,125.1,182.7,124.3,184.8,123.4,187.0,122.5]],[[98.6,121.5,100.7,121.6,102.8,122.0,104.7,122.8,106.5,124.0,108.0,125.4,109.2,127.1,110.2,129.0,110.7,131.1,110.8,133.2,110.6,135.2,110.3,137.3,110.0,139.4,109.8,141.5,109.5,143.6,109.2,145.7,108.9,147.8,108.6,149.8,108.1,151.9,107.2,153.8,105.9,155.4,104.3,156.8,102.5,157.9,100.5,158.5,98.4,158.8,96.3,158.7,94.3,158.3,92.3,157.5,90.6,156.3,89.0,154.9,87.8,153.2,86.8,151.3,86.3,149.3,86.1,147.2,86.3,145.1,86.6,143.0,86.9,140.9,87.2,138.9,87.5,136.8,87.8,134.7,88.1,132.6,88.4,130.5,89.0,128.5,89.9,126.6,91.2,124.9,92.7,123.6,94.6,122.5,96.5,121.8],[155.3,127.3,157.4,127.4,159.3,128.0,161.1,129.0,162.7,130.3,163.9,131.9,164.8,133.8,165.3,135.8,165.5,137.8,165.3,139.8,165.1,141.9,164.8,143.9,164.5,146.0,164.3,148,164.0,150.0,163.7,152.1,163.3,154.1,162.7,156.1,161.8,157.9,160.7,159.6,159.3,161.1,157.7,162.4,155.9,163.4,154.0,164.1,151.9,164.4,149.9,164.3,147.9,163.8,146.1,162.9,144.5,161.6,143.2,160.0,142.4,158.1,142,156.1,142.0,154.0,142.3,152.0,142.6,150.0,143.0,147.9,143.2,145.9,143.5,143.9,143.7,141.8,144.0,139.8,144.3,137.8,144.7,135.8,145.5,133.9,146.6,132.1,148.0,130.6,149.6,129.3,151.3,128.3,153.3,127.6]]];
+const GROK_FACE_CENTER = 114.2705;
+
+const GROK_STATES = {
+  idle:       { exprs:[0,8],                cadence:[5.0,9.0] },
+  listening:  { exprs:[10,1,19],            cadence:[2.4,4.2] },
+  thinking:   { exprs:[8,16,14,17,5],       cadence:[1.8,3.2] },
+  searching:  { exprs:[15,9,3,20,12,18],    cadence:[0.9,1.6] },
+  working:    { exprs:[7,16,11,10],         cadence:[1.6,2.8] },
+  excited:    { exprs:[2,17,21,3,11],       cadence:[1.0,1.8] },
+  surprised:  { exprs:[3,21],               cadence:[2.2,3.6] },
+  suspicious: { exprs:[14,5,23],            cadence:[2.2,3.8] },
+  angry:      { exprs:[7,16],               cadence:[2.0,3.4] },
+  drowsy:     { exprs:[4,22,13],            cadence:[3.5,6.5] },
+  sleeping:   { exprs:[13,22,4],            cadence:[5.0,8.0] },
+  happy:      { exprs:[2,11,17,19],         cadence:[2.0,3.8] },
+  curious:    { exprs:[3,21,0,15],          cadence:[1.6,3.0] },
+  confused:   { exprs:[14,5,8],             cadence:[2.0,3.4] },
+  proud:      { exprs:[15,8,2],             cadence:[3.0,5.0] },
+  shy:        { exprs:[0,24,13],            cadence:[2.6,4.8] },
+  sad:        { exprs:[4,13,22],            cadence:[3.5,6.0] },
+  laughing:   { exprs:[2,11,17],            cadence:[1.1,2.2] },
+  celebrate:  { exprs:[2,8,17],             cadence:[1.2,2.2] }
+};
+
+const MOOD_TO_GROK_EXPR = {
+  normal: 0, happy: 19, glee: 2, love: 11, wink: 5,
+  surprised: 3, angry: 7, sad: 4, sleepy: 22, sleeping: 13,
+  dizzy: 14, shy: 24, focused: 16, sneezeA: 14, sneezeB: 21, munch: 17
+};
+
+/* ============================================================================
+ * 1. 12 EYE DESIGN SKINS (GrokBot + 7 Reels + LOVOT + EVE + Nothing + Neko + Mochi + Cyber)
+ * ============================================================================ */
+const SKINS = {
+  grokbot:  { name:'GrokBot 25表情', renderer:'grokbot', leftHue:0,   sat:0,  lit:98, rightHue:0,   bodyHue:150, eyeW:110, eyeH:130, gap:36, dotHex:'#ffffff' },
+  starboy:  { name:'STARBOY',       renderer:'param',   leftHue:331, sat:100,lit:65, rightHue:331, hasPupil:true,  hasMouth:false, hasCheeks:true,  baseRadius:0.46, eyeW:112, eyeH:132, gap:36, dotHex:'#ff4fa3' },
+  neo:      { name:'NEO',           renderer:'param',   leftHue:48,  sat:100,lit:57, rightHue:48,  hasPupil:false, hasMouth:false, hasCheeks:false, baseRadius:0.48, eyeW:108, eyeH:142, gap:34, dotHex:'#ffd426' },
+  deskbot:  { name:'DeskBot',       renderer:'param',   leftHue:207, sat:100,lit:67, rightHue:207, hasPupil:false, hasMouth:false, hasCheeks:false, hasStatusDot:true, baseRadius:0.44, eyeW:106, eyeH:138, gap:38, dotHex:'#58b4ff' },
+  keychain: { name:'Keychain',      renderer:'param',   leftHue:175, sat:88, lit:60, rightHue:175, hasPupil:false, hasMouth:true,  hasCheeks:true,  baseRadius:0.40, eyeW:102, eyeH:112, gap:46, dotHex:'#3ef2e3' },
+  oddeye:   { name:'Odd-Eye',       renderer:'param',   leftHue:199, sat:93, lit:60, rightHue:48,  hasPupil:true,  hasMouth:true,  hasCheeks:true,  baseRadius:0.46, eyeW:112, eyeH:128, gap:36, dotHex:'#38bdf8' },
+  lovot:    { name:'LOVOT 6層アイ',  renderer:'lovot',   leftHue:272, sat:86, lit:62, rightHue:272, eyeW:126, eyeH:142, gap:28, dotHex:'#c084fc' },
+  eve:      { name:'EVE (WALL-E)',  renderer:'eve',     leftHue:202, sat:100,lit:62, rightHue:202, eyeW:120, eyeH:98,  gap:38, dotHex:'#38bdf8' },
+  nothing:  { name:'Nothing Dot',   renderer:'nothing', leftHue:0,   sat:0,  lit:96, rightHue:0,   eyeW:114, eyeH:126, gap:32, dotHex:'#f8fafc' },
+  neko:     { name:'Neko 猫スリット',renderer:'neko',    leftHue:84,  sat:88, lit:62, rightHue:84,  eyeW:116, eyeH:126, gap:34, dotHex:'#bef264' },
+  mochi:    { name:'Mochi 8-bit',   renderer:'mochi',   leftHue:142, sat:78, lit:62, rightHue:142, eyeW:112, eyeH:116, gap:38, dotHex:'#4ade80' },
+  cyber:    { name:'Cyber HUD',     renderer:'cyber',   leftHue:350, sat:92, lit:62, rightHue:350, eyeW:122, eyeH:92,  gap:36, dotHex:'#f43f5e' }
+};
+
+let lookHueShift = 0;
+let lookEyeScale = 1.0;
+let showGrokBodyOrb = false;
+let useSphereProjection = true;
+
+function skinColor(skin, side = -1, alpha = 1) {
+  const baseH = side < 0 ? skin.leftHue : skin.rightHue;
+  const h = ((baseH + lookHueShift) % 360 + 360) % 360;
+  // If neutral white/achromatic (sat===0) and user shifts hue, give it vivid tint!
+  const sat = (skin.sat === 0 && Math.abs(lookHueShift) > 4) ? 88 : skin.sat;
+  const lit = (skin.sat === 0 && Math.abs(lookHueShift) > 4) ? 66 : skin.lit;
+  return `hsla(${h}, ${sat}%, ${lit}%, ${alpha})`;
+}
+
+/* ============================================================================
+ * 2. EXPRESSION POSE CATALOG
+ * ============================================================================ */
+const MOOD_POSES = {
+  normal:    { w:1.0,  h:1.0,  lidT:0.0,  lidTAng:0,    lidB:0.0,  kind:'shape', mouthC:0.25, mouthO:0,   blush:0.15, glint:1.0, pupilS:1.0,  decor:null },
+  happy:     { w:1.04, h:0.96, lidT:0.0,  lidTAng:0,    lidB:0.46, kind:'shape', mouthC:0.85, mouthO:0.2, blush:0.7,  glint:1.2, pupilS:1.08, decor:'sparkle' },
+  glee:      { w:1.08, h:0.86, lidT:0.0,  lidTAng:0,    lidB:0.64, kind:'shape', mouthC:1.0,  mouthO:0.45,blush:0.9,  glint:1.1, pupilS:1.15, decor:'sparkle' },
+  love:      { w:1.06, h:1.06, lidT:0.0,  lidTAng:0,    lidB:0.0,  kind:'heart', mouthC:0.9,  mouthO:0.15,blush:1.0,  glint:1.0, pupilS:1.25, decor:'hearts' },
+  wink:      { w:1.02, h:1.0,  lidT:0.0,  lidTAng:0,    lidB:0.22, kind:'wink',  mouthC:0.75, mouthO:0.1, blush:0.6,  glint:1.2, pupilS:1.05, decor:'sparkle' },
+  surprised: { w:1.18, h:1.22, lidT:0.0,  lidTAng:0,    lidB:0.0,  kind:'shape', mouthC:0.0,  mouthO:0.85,blush:0.1,  glint:1.3, pupilS:0.45, decor:null },
+  angry:     { w:1.02, h:0.86, lidT:0.36, lidTAng:22,   lidB:0.12, kind:'shape', mouthC:-0.75,mouthO:0.2, blush:0.0,  glint:0.5, pupilS:0.68, decor:'anger' },
+  sad:       { w:0.95, h:0.88, lidT:0.32, lidTAng:-22,  lidB:0.05, kind:'shape', mouthC:-0.6, mouthO:0.0, blush:0.0,  glint:1.4, pupilS:1.18, decor:'tears' },
+  sleepy:    { w:1.0,  h:0.68, lidT:0.56, lidTAng:-4,   lidB:0.18, kind:'shape', mouthC:0.05, mouthO:0.12,blush:0.2,  glint:0.4, pupilS:0.85, decor:'zzz' },
+  sleeping:  { w:1.0,  h:0.45, lidT:0.92, lidTAng:-2,   lidB:0.12, kind:'shape', mouthC:0.15, mouthO:0.08,blush:0.35, glint:0.0, pupilS:0.8,  decor:'zzz' },
+  dizzy:     { w:1.08, h:1.08, lidT:0.0,  lidTAng:0,    lidB:0.0,  kind:'spiral',mouthC:-0.3, mouthO:0.55,blush:0.4,  glint:0.0, pupilS:1.0,  decor:'stars' },
+  shy:       { w:0.92, h:0.94, lidT:0.18, lidTAng:-12,  lidB:0.14, kind:'shape', mouthC:0.2,  mouthO:0.0, blush:0.95, glint:1.35,pupilS:1.15, decor:'sweat' },
+  focused:   { w:1.02, h:0.78, lidT:0.28, lidTAng:11,   lidB:0.18, kind:'shape', mouthC:-0.1, mouthO:0.0, blush:0.0,  glint:0.9, pupilS:0.78, decor:'sweat' },
+  sneezeA:   { w:0.86, h:0.76, lidT:0.42, lidTAng:16,   lidB:0.25, kind:'shape', mouthC:-0.2, mouthO:0.3, blush:0.3,  glint:1.2, pupilS:0.8,  decor:null },
+  sneezeB:   { w:1.12, h:0.85, lidT:0.0,  lidTAng:0,    lidB:0.0,  kind:'chevron',mouthC:-0.4,mouthO:0.9, blush:0.5,  glint:0.0, pupilS:1.0,  decor:'sweat' },
+  munch:     { w:1.0,  h:0.92, lidT:0.05, lidTAng:0,    lidB:0.42, kind:'shape', mouthC:0.7,  mouthO:0.45,blush:0.6,  glint:1.2, pupilS:1.12, decor:'sparkle' }
+};
+
+/* ============================================================================
+ * 3. LRA HAPTIC ENGINE
+ * ============================================================================ */
+class LraHapticEngine {
+  constructor() {
+    this.queue = []; this.cur = null; this.curElapsed = 0;
+    this.history = new Float32Array(180);
+    this.currentAmp = 0; this.label = 'IDLE (60 BPM 待機)';
+    this.heartbeatPhase = 0; this.ambientBpm = 60; this.ambientAmp = 0;
+  }
+  play(name, segments) {
+    this.label = name; this.queue = segments.map(s => ({ ...s }));
+    this.cur = null; this.curElapsed = 0;
+  }
+  playHeartbeat(bpm = 64, strong = 0.45) {
+    const rest = Math.max(0.25, 60 / bpm - 0.14) * (1 + (Math.random() - 0.5) * 0.08);
+    this.play(`鼓動 Lub-Dub (${Math.round(bpm)} BPM)`, [
+      { dur: 0.045, amp: strong }, { dur: 0.065, amp: 0 },
+      { dur: 0.032, amp: strong * 0.65 }, { dur: rest * 0.4, amp: 0 }
+    ]);
+  }
+  playPurr() {
+    const segs = [];
+    for (let i = 0; i < 16; i++) {
+      const env = 0.25 + 0.55 * Math.sin((i / 15) * Math.PI);
+      segs.push({ dur: 0.014, amp: env * 0.45 }, { dur: 0.022, amp: 0 });
+    }
+    this.play('喉鳴らし ゴロゴロ (32Hz)', segs);
+  }
+  playSneeze() {
+    this.play('4相くしゃみ波形', [
+      { dur: 0.02, amp: 0.22 }, { dur: 0.18, amp: 0 }, { dur: 0.02, amp: 0.28 },
+      { dur: 0.24, amp: 0 }, { dur: 0.085, amp: 1.0 }, { dur: 0.12, amp: 0 }, { dur: 0.025, amp: 0.25 }
+    ]);
+  }
+  playStartle() {
+    this.play('びっくり (Startle + 早鼓動)', [
+      { dur: 0.03, amp: 0.95 }, { dur: 0.12, amp: 0 },
+      { dur: 0.04, amp: 0.55 }, { dur: 0.06, amp: 0 }, { dur: 0.03, amp: 0.4 },
+      { dur: 0.24, amp: 0 }, { dur: 0.04, amp: 0.42 }, { dur: 0.06, amp: 0 }, { dur: 0.028, amp: 0.3 }
+    ]);
+  }
+  playKnock() {
+    this.play('内側ガラスノック (2連)', [{ dur: 0.022, amp: 0.72 }, { dur: 0.14, amp: 0 }, { dur: 0.024, amp: 0.78 }]);
+  }
+  playDizzy() {
+    const segs = [];
+    for (let i = 0; i < 8; i++) segs.push({ dur: 0.035, amp: 0.35 + Math.random() * 0.4 }, { dur: 0.06 + Math.random() * 0.05, amp: 0 });
+    this.play('めまい不規則パルス', segs);
+  }
+  playMunch() {
+    this.play('充電モグモグ咀嚼', [
+      { dur: 0.028, amp: 0.38 }, { dur: 0.16, amp: 0 }, { dur: 0.028, amp: 0.42 }, { dur: 0.16, amp: 0 }, { dur: 0.03, amp: 0.35 }
+    ]);
+  }
+  playSpin() {
+    this.play('球面スピン Whoosh', [
+      { dur: 0.02, amp: 0.25 }, { dur: 0.08, amp: 0 }, { dur: 0.04, amp: 0.52 }, { dur: 0.10, amp: 0 }, { dur: 0.025, amp: 0.3 }
+    ]);
+  }
+  playTick(label = 'マイクロタップ') { this.play(label, [{ dur: 0.018, amp: 0.42 }]); }
+  update(dt) {
+    let val = 0;
+    if (!this.cur && this.queue.length > 0) { this.cur = this.queue.shift(); this.curElapsed = 0; }
+    if (this.cur) {
+      this.curElapsed += dt; val = this.cur.amp;
+      if (this.curElapsed >= this.cur.dur) this.cur = null;
+    } else if (this.ambientAmp > 0.01) {
+      const period = 60 / this.ambientBpm;
+      this.heartbeatPhase = (this.heartbeatPhase + dt) % period;
+      if (this.heartbeatPhase < 0.04) val = this.ambientAmp;
+      else if (this.heartbeatPhase > 0.10 && this.heartbeatPhase < 0.13) val = this.ambientAmp * 0.6;
+    }
+    this.currentAmp = val;
+    this.history.copyWithin(0, 1);
+    this.history[this.history.length - 1] = val > 0 ? val * (0.65 + 0.35 * Math.sin(performance.now() * 0.18)) : 0;
+    return val;
+  }
+}
+
+/* ============================================================================
+ * 4. UNIFIED ALIFE + GROKBOT 120Hz MORPH ENGINE
+ * ============================================================================ */
+function makeSpring(x = 0) { return { x, v: 0 }; }
+function stepSpring(s, target, dt, k, c) {
+  const cdt = Math.min(dt, 0.045);
+  s.v += ((target - s.x) * k - s.v * c) * cdt;
+  s.x += s.v * cdt;
+  return s.x;
+}
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function logNormalDelay(meanSec = 3.6, sigma = 0.45) {
+  const u1 = Math.max(1e-5, Math.random()), u2 = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return clamp(meanSec * Math.exp(sigma * z - 0.5 * sigma * sigma), 0.7, 8.5);
+}
+
+class ALifeCompanion {
+  constructor(haptics) {
+    this.haptics = haptics;
+    this.t = 0;
+
+    this.h = { energy: 0.82, sleepiness: 0.18, boredom: 0.24, loneliness: 0.15, dizziness: 0.0, affection: 0.55 };
+    this.pad = { p: 0.25, a: 0.10, d: 0.05 };
+    this.hab = 0.0; this.sens = 0.15; this.pokeBurst = 0; this.lastPokeTime = -10;
+    this.traits = { cheerful: 0.65, energetic: 0.55, shy: 0.25, affectionate: 0.70 };
+
+    this.mode = 'awake'; this.modeTimer = 0;
+    this.forcedMood = 'auto'; this.activeMood = 'normal';
+    this.actionLog = 'GrokBot 25表情 120Hz モーフィング稼働中';
+
+    // GrokBot 25-ring 120Hz critically damped morph state (ported from grokbot-web/engine.ts)
+    this.gbState = null;          // Optional GrokBot state pool override (e.g. 'thinking')
+    this.gbPinnedExpr = null;     // Optional 0..24 pinned expression
+    this.gbCurExpr = 10;
+    this.gbFromRings = GROK_RINGS[10].map(r => r.slice());
+    this.gbToRings   = GROK_RINGS[10].map(r => r.slice());
+    this.gbMorph = 1;
+    this.gbVel = 0;
+    this.gbPoolTimer = 2.6;
+
+    // GrokBot impulse motions: spin (360 spherical head turn), nod, bounce
+    this.spinT = -1; this.spinDur = 1.15; this.spinAngle = 0;
+    this.nodT = -1;
+    this.bounceT = -1;
+
+    this.imuRoll = 0; this.imuPitch = 0;
+    this.blinkTimer = logNormalDelay(3.4);
+    this.blinkPhase = -1; this.blinkDur = 0.22;
+    this.doubleBlinkPending = false; this.incompleteBlink = false;
+
+    this.gazeTargetX = 0; this.gazeTargetY = 0; this.gazeHold = 1.1;
+    this.renderedKind = 'shape'; this.pendingKind = 'shape'; this.kindSwitchT = 1.0;
+
+    this.sp = {
+      gazeX: makeSpring(0), gazeY: makeSpring(0),
+      imuX: makeSpring(0),  imuY: makeSpring(0),
+      w: makeSpring(1),     h: makeSpring(1),
+      lidT: makeSpring(0),  lidTAng: makeSpring(0),
+      lidB: makeSpring(0),  mouthC: makeSpring(0.25),
+      mouthO: makeSpring(0),blush: makeSpring(0.15),
+      pupilS: makeSpring(1),jellyX: makeSpring(0),
+      jellyY: makeSpring(0),scaleAll: makeSpring(1),
+      peekX: makeSpring(0), turn: makeSpring(0)
+    };
+    this.chargeOrbs = []; this.knockRipple = 0; this.screenShake = 0;
+    this.dustPos = { x: 0, y: 0, active: false };
+    this.sootheActive = false; this.petGlow = 0;
+  }
+
+  getDisplayedGrokRings() {
+    const a = clamp(this.gbMorph, 0, 1);
+    return [0, 1].map(e => {
+      const f = this.gbFromRings[e], t = this.gbToRings[e];
+      const out = new Array(f.length);
+      for (let i = 0; i < f.length; i++) out[i] = f[i] + (t[i] - f[i]) * a;
+      return out;
+    });
+  }
+
+  selectGrokExpr(idx) {
+    idx = clamp(Math.round(idx), 0, 24);
+    if (idx === this.gbCurExpr && this.gbMorph === 1) return;
+    this.gbFromRings = this.getDisplayedGrokRings();
+    this.gbToRings = GROK_RINGS[idx].map(r => r.slice());
+    this.gbMorph = 0;
+    this.gbVel = 0;
+    this.gbCurExpr = idx;
+  }
+
+  triggerGrokAction(cmd) {
+    if (cmd === 'spin') {
+      this.spinT = 0;
+      this.actionLog = 'GrokBot 球面 360° スピン（目が頭の球面を回り込んで裏へ消える！）';
+      this.haptics.playSpin();
+    } else if (cmd === 'nod') {
+      this.nodT = 0;
+      this.actionLog = 'GrokBot うなずき (Nod) — 同意ジェスチャー';
+      this.haptics.playTick('うなずき Nod');
+    } else if (cmd === 'bounce') {
+      this.bounceT = 0;
+      this.sp.jellyY.v -= 8.5;
+      this.actionLog = 'GrokBot ぴょん跳ね (Bounce) + スクワッシュ＆ストレッチ';
+      this.haptics.play('ぴょん跳ね', [{ dur: 0.025, amp: 0.55 }, { dur: 0.14, amp: 0 }, { dur: 0.02, amp: 0.35 }]);
+    } else if (cmd.startsWith('state:')) {
+      const st = cmd.slice(6);
+      this.gbState = (this.gbState === st) ? null : st;
+      this.gbPinnedExpr = null;
+      this.forcedMood = 'auto';
+      if (this.gbState) {
+        const pool = GROK_STATES[this.gbState].exprs;
+        this.selectGrokExpr(pool[0]);
+        this.gbPoolTimer = 1.4;
+        this.actionLog = `GrokBot ステート「${st}」起動（表情プール [${pool.join(',')}] を自動巡回）`;
+        this.haptics.playTick(`State: ${st}`);
+      } else {
+        this.actionLog = 'GrokBot ステート解除 → ALife 自律制御へ戻りました';
+      }
+    }
+  }
+
+  reset() {
+    this.h = { energy: 0.82, sleepiness: 0.18, boredom: 0.24, loneliness: 0.15, dizziness: 0.0, affection: 0.55 };
+    this.pad = { p: 0.25, a: 0.10, d: 0.05 };
+    this.hab = 0; this.sens = 0.15; this.pokeBurst = 0;
+    this.mode = 'awake'; this.modeTimer = 0; this.forcedMood = 'auto';
+    this.gbState = null; this.gbPinnedExpr = null; this.selectGrokExpr(0);
+    this.dustPos.active = false; this.chargeOrbs = [];
+    this.actionLog = '状態を初期リセットしました';
+    this.haptics.playTick('リセット完了');
+  }
+
+  onPet(nx, ny) {
+    this.mode = 'awake'; this.gbState = null; this.gbPinnedExpr = null;
+    this.h.affection = clamp(this.h.affection + 0.035, 0, 1);
+    this.h.boredom = clamp(this.h.boredom - 0.12, 0, 1);
+    this.h.loneliness = clamp(this.h.loneliness - 0.15, 0, 1);
+    this.h.dizziness = clamp(this.h.dizziness - 0.08, 0, 1);
+    this.pad.p = clamp(this.pad.p + 0.22, -1, 1);
+    this.pad.a = clamp(this.pad.a - 0.06, -1, 1);
+    this.gazeTargetX = clamp(nx * 0.7, -0.8, 0.8);
+    this.gazeTargetY = clamp(ny * 0.6 - 0.15, -0.8, 0.8);
+    this.gazeHold = 1.6; this.sp.jellyY.v -= 1.8; this.petGlow = 1.0;
+    this.actionLog = 'おでこを撫でられてゴロゴロ喉鳴らし中♡';
+    if (!this.haptics.cur) this.haptics.playPurr();
+  }
+
+  onPoke(nx, ny) {
+    const since = this.t - this.lastPokeTime; this.lastPokeTime = this.t;
+    this.pokeBurst = since < 4.5 ? this.pokeBurst + 1 : 1;
+    this.mode = 'awake'; this.gbState = null; this.gbPinnedExpr = null;
+    this.h.boredom = clamp(this.h.boredom - 0.15, 0, 1);
+    this.hab = clamp(this.hab + 0.24, 0, 1);
+    this.sens = clamp(this.sens + 0.18, 0, 1);
+    const R = this.sens - this.hab;
+    this.sp.jellyX.v += (Math.random() - 0.5) * 8; this.sp.jellyY.v += 5.5;
+    this.gazeTargetX = clamp(nx * 0.9, -0.9, 0.9); this.gazeTargetY = clamp(ny * 0.9, -0.9, 0.9);
+    this.gazeHold = 1.0;
+
+    if (this.pokeBurst <= 2) {
+      this.pad.p = clamp(this.pad.p + 0.12, -1, 1); this.pad.a = clamp(this.pad.a + 0.28, -1, 1);
+      this.actionLog = `ツンツン (${this.pokeBurst}回目): 興味津々 (R=${R.toFixed(2)})`;
+      this.haptics.playTick('興味タップ');
+    } else if (this.pokeBurst <= 4) {
+      this.pad.p = clamp(this.pad.p + 0.25, -1, 1); this.pad.a = clamp(this.pad.a + 0.35, -1, 1);
+      this.actionLog = `ツンツン (${this.pokeBurst}回目): くすぐったくてクスクス！`;
+      this.haptics.play('くすぐり反応', [{ dur: 0.015, amp: 0.4 }, { dur: 0.045, amp: 0 }, { dur: 0.015, amp: 0.48 }]);
+    } else {
+      this.pad.p = clamp(this.pad.p - 0.55, -1, 1); this.pad.a = clamp(this.pad.a + 0.3, -1, 1); this.pad.d = clamp(this.pad.d + 0.35, -1, 1);
+      this.gazeTargetX = Math.random() < 0.5 ? -0.95 : 0.95; this.gazeTargetY = -0.25; this.gazeHold = 2.6;
+      this.screenShake = 0.25;
+      this.actionLog = `ツンツン連打で馴化飽和(H=${this.hab.toFixed(2)}) → プイッと拗ねた！`;
+      this.haptics.play('ぷいっ不満バイブ', [{ dur: 0.045, amp: 0.65 }, { dur: 0.05, amp: 0 }, { dur: 0.025, amp: 0.35 }]);
+    }
+  }
+
+  onWarmHold(active) {
+    this.sootheActive = active;
+    if (active) {
+      this.h.dizziness = clamp(this.h.dizziness - 0.012, 0, 1);
+      this.h.loneliness = clamp(this.h.loneliness - 0.012, 0, 1);
+      this.pad.p = clamp(this.pad.p + 0.015, -1, 1); this.pad.a = clamp(this.pad.a - 0.018, -1, 1);
+      this.haptics.ambientBpm = 60; this.haptics.ambientAmp = 0.36;
+      this.actionLog = '下端そっと長押し：60 BPM 鎮静鼓動で安心中…';
+    } else this.haptics.ambientAmp = 0;
+  }
+
+  triggerScenario(act) {
+    this.forcedMood = 'auto'; this.gbState = null; this.gbPinnedExpr = null;
+    if (act === 'shake') {
+      this.mode = 'awake'; this.h.dizziness = clamp(this.h.dizziness + 0.85, 0, 1);
+      this.pad.p = -0.5; this.pad.a = 0.85; this.screenShake = 0.7;
+      this.sp.jellyX.v += 16; this.sp.jellyY.v -= 12;
+      this.actionLog = '激しいシェイク検知！目がぐるぐる（介抱で2倍速回復）';
+      this.haptics.playDizzy();
+    } else if (act === 'soothe') {
+      this.mode = 'awake'; this.h.dizziness = clamp(this.h.dizziness - 0.55, 0, 1);
+      this.h.affection = clamp(this.h.affection + 0.12, 0, 1); this.h.loneliness = clamp(this.h.loneliness - 0.3, 0, 1);
+      this.pad.p = 0.75; this.pad.a = -0.25;
+      this.actionLog = '水平にそっと介抱 → めまい急速回復＋なつき度UP！';
+      this.haptics.playPurr();
+    } else if (act === 'walk') {
+      this.mode = this.mode === 'walking' ? 'awake' : 'walking'; this.modeTimer = 0;
+      this.actionLog = this.mode === 'walking' ? '歩行 1.8Hz 共鳴モード：ステップ同期バウンド＆お散歩視線' : 'お散歩終了';
+      if (this.mode === 'walking') { this.pad.p = 0.6; this.pad.a = 0.45; this.haptics.playHeartbeat(88, 0.35); }
+    } else if (act === 'run') {
+      this.mode = this.mode === 'running' ? 'awake' : 'running'; this.modeTimer = 0;
+      this.actionLog = this.mode === 'running' ? 'ランニング 3.0Hz 並走モード：真剣目＋125 BPM 鼓動' : 'ランニング停止';
+      if (this.mode === 'running') { this.pad.p = 0.3; this.pad.a = 0.92; this.haptics.playHeartbeat(125, 0.62); }
+    } else if (act === 'charge') {
+      if (this.mode === 'charging') {
+        const early = this.modeTimer < 4.5; this.mode = 'awake'; this.chargeOrbs = [];
+        this.pad.p = early ? -0.35 : 0.7; if (!early) { this.h.energy = 1; this.h.sleepiness = 0.1; }
+        this.actionLog = early ? '充電途中抜き！「えっ、まだ食べてたのに…」ジト目' : '満充電＆記憶整理完了！';
+        this.haptics.playTick(early ? '不満バイブ' : '満充電お目覚め');
+      } else {
+        this.mode = 'charging'; this.modeTimer = 0;
+        this.actionLog = '充電ケーブル接続：端子から光粒をモグモグ → 満腹レム睡眠へ';
+        this.haptics.playMunch();
+      }
+    } else if (act === 'sneeze') {
+      this.mode = 'sneezing'; this.modeTimer = 0; this.dustPos = { x: -0.75, y: -0.45, active: true };
+      this.actionLog = '見えないホコリを追跡中…（予備動作→寄り目→くしゃみ）';
+    } else if (act === 'desk') {
+      this.mode = 'desk'; this.modeTimer = 0; this.h.loneliness = clamp(this.h.loneliness + 0.55, 0, 1);
+      this.pad.p = -0.32; this.pad.a = -0.55;
+      this.actionLog = '机置き完全静止を検知：画面下へふて寝中…'; this.haptics.playTick('机置き検知');
+    } else if (act === 'pickup') {
+      this.mode = 'pickup'; this.modeTimer = 0; this.h.loneliness = clamp(this.h.loneliness - 0.5, 0, 1);
+      this.pad.p = 0.85; this.pad.a = 0.8;
+      this.actionLog = '持ち上げ検知！予備動作120ms → 画面手前へ駆け寄りお出迎え！'; this.haptics.playStartle();
+    } else if (act === 'knock') {
+      this.mode = 'knock'; this.modeTimer = 0; this.knockRipple = 1.0;
+      this.actionLog = '退屈限界 → 画面内側から2連ガラスノック！'; this.haptics.playKnock();
+    } else if (act === 'peek') {
+      this.mode = this.mode === 'peeking' ? 'awake' : 'peeking'; this.modeTimer = 0;
+      this.actionLog = this.mode === 'peeking' ? '極細ベゼル端っこ覗き見（シャイ行動）' : 'ひょこっと中央へ戻りました';
+      this.haptics.playTick('覗き見切替');
+    }
+  }
+
+  selectAutoMood() {
+    if (this.mode === 'sneezing') return this.modeTimer < 1.3 ? 'normal' : (this.modeTimer < 1.85 ? 'sneezeA' : (this.modeTimer < 2.55 ? 'sneezeB' : 'shy'));
+    if (this.mode === 'charging') return this.modeTimer < 4.5 ? 'munch' : 'sleeping';
+    if (this.mode === 'running') return 'focused';
+    if (this.mode === 'walking') return 'happy';
+    if (this.mode === 'pickup') return this.modeTimer < 0.16 ? 'surprised' : 'glee';
+    if (this.mode === 'desk') return this.modeTimer < 2.0 ? 'sad' : 'sleepy';
+    if (this.mode === 'peeking') return 'shy';
+    if (this.mode === 'knock') return 'happy';
+    if (this.h.dizziness > 0.35) return 'dizzy';
+    if (this.sootheActive || this.petGlow > 0.2) return this.traits.affectionate > 0.55 ? 'love' : 'glee';
+    if (this.pad.p < -0.4 && this.pad.a > 0.15) return 'angry';
+    if (this.pad.p < -0.35 && this.pad.a <= 0.15) return 'sad';
+    if (this.h.sleepiness > 0.65 || this.pad.a < -0.55) return 'sleepy';
+    if (this.pad.p > 0.65 && this.traits.affectionate > 0.65) return 'love';
+    if (this.pad.p > 0.55) return 'glee';
+    if (this.pad.p > 0.28) return 'happy';
+    if (this.traits.shy > 0.68 && this.pad.d < 0.1) return 'shy';
+    return 'normal';
+  }
+
+  update(dt) {
+    this.t += dt; this.modeTimer += dt;
+    const calmFactor = (Math.abs(this.imuRoll) < 12 && Math.abs(this.imuPitch) < 12) ? 2.0 : 1.0;
+    this.h.dizziness = Math.max(0, this.h.dizziness - dt * 0.08 * calmFactor);
+    this.hab = Math.max(0, this.hab - dt * 0.045);
+    this.sens = Math.max(0.1, this.sens - dt * 0.05);
+    this.petGlow = Math.max(0, this.petGlow - dt * 0.65);
+    this.knockRipple = Math.max(0, this.knockRipple - dt * 1.1);
+    this.screenShake = Math.max(0, this.screenShake - dt * 1.6);
+
+    if (this.mode === 'charging') {
+      this.h.energy = clamp(this.h.energy + dt * 0.045, 0, 1);
+      this.h.sleepiness = clamp(this.h.sleepiness + dt * 0.05, 0, 1);
+      this.pad.p += (0.55 - this.pad.p) * dt * 0.5; this.pad.a += (-0.65 - this.pad.a) * dt * 0.4;
+      if (this.modeTimer < 4.5 && Math.random() < dt * 4.5) {
+        this.chargeOrbs.push({ x: (Math.random() - 0.5) * 0.6, y: 1.05, vy: -0.9 - Math.random() * 0.4, life: 1 });
+      }
+      if (this.modeTimer > 5.5 && Math.random() < dt * 0.35) {
+        this.sp.jellyX.v += (Math.random() - 0.5) * 4;
+        this.haptics.playTick('レム睡眠ピクピク');
+      }
+    } else {
+      this.h.boredom = clamp(this.h.boredom + dt * 0.008 * (1 + this.traits.energetic * 0.5), 0, 1);
+      const baseP = (this.traits.cheerful - 0.4) * 0.65 - this.h.dizziness * 0.6 - this.h.loneliness * 0.35;
+      const baseA = (this.traits.energetic - 0.45) * 0.55 - this.h.sleepiness * 0.5;
+      const baseD = (this.traits.energetic - this.traits.shy) * 0.5;
+      this.pad.p += (baseP - this.pad.p) * dt * 0.22;
+      this.pad.a += (baseA - this.pad.a) * dt * 0.28;
+      this.pad.d += (baseD - this.pad.d) * dt * 0.25;
+    }
+
+    for (let i = this.chargeOrbs.length - 1; i >= 0; i--) {
+      const o = this.chargeOrbs[i]; o.y += o.vy * dt; o.x *= (1 - dt * 1.8); o.life -= dt * 0.9;
+      if (o.y < 0.05 || o.life <= 0) this.chargeOrbs.splice(i, 1);
+    }
+
+    if (this.mode === 'sneezing') {
+      if (this.modeTimer < 1.3) {
+        const u = this.modeTimer / 1.3;
+        this.dustPos.x = -0.75 + u * 0.75 + Math.sin(u * 9) * 0.12;
+        this.dustPos.y = -0.45 + u * 0.72 + Math.cos(u * 7) * 0.08;
+        this.gazeTargetX = this.dustPos.x; this.gazeTargetY = this.dustPos.y;
+      } else if (this.modeTimer < 1.85) {
+        this.gazeTargetX = 0; this.gazeTargetY = 0.25;
+        if (this.modeTimer - dt < 1.3) this.haptics.playSneeze();
+      } else if (this.modeTimer < 2.55) {
+        this.dustPos.active = false;
+        if (this.modeTimer - dt < 1.85) { this.screenShake = 0.65; this.sp.jellyY.v += 9; }
+      } else if (this.modeTimer > 3.6) this.mode = 'awake';
+    } else if ((this.mode === 'pickup' && this.modeTimer > 2.4) || (this.mode === 'knock' && this.modeTimer > 1.8)) {
+      this.mode = 'awake';
+    } else if (this.mode === 'walking' && Math.floor(this.modeTimer * 1.8) !== Math.floor((this.modeTimer - dt) * 1.8)) {
+      this.sp.jellyY.v += 3.2;
+    } else if (this.mode === 'running' && Math.floor(this.modeTimer * 3.0) !== Math.floor((this.modeTimer - dt) * 3.0)) {
+      this.sp.jellyY.v += 5.0;
+    }
+
+    // GrokBot impulse animations
+    if (this.spinT >= 0) {
+      this.spinT += dt;
+      const p = clamp(this.spinT / this.spinDur, 0, 1);
+      this.spinAngle = easeInOutCubic(p) * Math.PI * 2;
+      if (p >= 1) { this.spinT = -1; this.spinAngle = 0; }
+    }
+    if (this.nodT >= 0) { this.nodT += dt; if (this.nodT > 0.65) this.nodT = -1; }
+    if (this.bounceT >= 0) { this.bounceT += dt; if (this.bounceT > 0.55) this.bounceT = -1; }
+
+    // Mood + GrokBot 25-ring selection
+    this.activeMood = this.forcedMood === 'auto' ? this.selectAutoMood() : this.forcedMood;
+    if (this.gbPinnedExpr !== null) {
+      this.selectGrokExpr(this.gbPinnedExpr);
+    } else if (this.gbState && GROK_STATES[this.gbState]) {
+      this.gbPoolTimer -= dt;
+      if (this.gbPoolTimer <= 0) {
+        const st = GROK_STATES[this.gbState];
+        const alts = st.exprs.filter(x => x !== this.gbCurExpr);
+        const next = alts.length ? alts[Math.floor(Math.random() * alts.length)] : st.exprs[0];
+        this.selectGrokExpr(next);
+        this.gbPoolTimer = st.cadence[0] + Math.random() * (st.cadence[1] - st.cadence[0]);
+      }
+    } else {
+      const mapped = MOOD_TO_GROK_EXPR[this.activeMood] ?? 0;
+      if (this.activeMood === 'normal') {
+        this.gbPoolTimer -= dt;
+        if (this.gbPoolTimer <= 0) {
+          this.selectGrokExpr(Math.random() < 0.65 ? 0 : (Math.random() < 0.5 ? 8 : 10));
+          this.gbPoolTimer = 3.2 + Math.random() * 4.2;
+        }
+      } else {
+        this.selectGrokExpr(mapped);
+      }
+    }
+
+    // 120Hz critically damped spring integration for GrokBot 48-pt ring morph (exact grokbot-web math)
+    if (Math.abs(this.gbMorph - 1) >= 0.001 || Math.abs(this.gbVel) >= 0.001) {
+      let rem = Math.min(dt, 0.08);
+      const omega = 7.5;
+      while (rem > 0) {
+        const s = Math.min(rem, 1 / 120);
+        this.gbVel += (-2 * omega * this.gbVel - omega * omega * (this.gbMorph - 1)) * s;
+        this.gbMorph += this.gbVel * s;
+        rem -= s;
+      }
+      if (Math.abs(this.gbMorph - 1) < 0.001 && Math.abs(this.gbVel) < 0.001) {
+        this.gbMorph = 1; this.gbVel = 0;
+        this.gbFromRings = this.gbToRings.map(r => r.slice());
+      }
+    }
+
+    const pose = MOOD_POSES[this.activeMood] || MOOD_POSES.normal;
+    if (pose.kind !== this.pendingKind) { this.pendingKind = pose.kind; this.kindSwitchT = 0; }
+    if (this.kindSwitchT < 1) {
+      const prev = this.kindSwitchT;
+      this.kindSwitchT = Math.min(1, this.kindSwitchT + dt / 0.19);
+      if (prev < 0.5 && this.kindSwitchT >= 0.5) this.renderedKind = this.pendingKind;
+    }
+
+    // Autonomous Saccades
+    this.gazeHold -= dt;
+    if (this.gazeHold <= 0 && this.mode !== 'sneezing' && this.mode !== 'charging') {
+      const speedMul = 0.7 + this.traits.energetic * 0.7;
+      this.gazeHold = (0.55 + Math.random() * 1.55) / speedMul;
+      if (Math.random() < 0.35) { this.gazeTargetX = 0; this.gazeTargetY = 0; }
+      else if (Math.random() < 0.82) {
+        this.gazeTargetX = clamp(this.gazeTargetX + (Math.random() - 0.5) * 0.65, -0.75, 0.75);
+        this.gazeTargetY = clamp(this.gazeTargetY + (Math.random() - 0.5) * 0.45, -0.55, 0.55);
+      } else {
+        this.gazeTargetX = (Math.random() * 2 - 1) * 0.88;
+        this.gazeTargetY = (Math.random() * 2 - 1) * 0.55;
+      }
+    }
+    if (this.mode === 'charging' && this.modeTimer < 4.5) {
+      this.gazeTargetX = Math.sin(this.t * 3) * 0.15; this.gazeTargetY = 0.65;
+    }
+
+    // Biological Asymmetric Blink + Double Blink
+    if (pose.lidT < 0.85 && (pose.kind === 'shape' || currentSkin === 'grokbot')) {
+      if (this.blinkPhase >= 0) {
+        this.blinkPhase += dt / this.blinkDur;
+        if (this.blinkPhase >= 1) {
+          this.blinkPhase = -1;
+          if (this.doubleBlinkPending) { this.doubleBlinkPending = false; this.blinkTimer = 0.14; }
+          else this.blinkTimer = logNormalDelay(clamp(3.6 + this.pad.a * 1.1 - this.h.sleepiness * 1.4, 1.5, 5.8), 0.42);
+        }
+      } else {
+        this.blinkTimer -= dt;
+        if (this.blinkTimer <= 0) {
+          this.blinkPhase = 0; this.blinkDur = 0.19 + this.h.sleepiness * 0.14;
+          this.incompleteBlink = this.h.sleepiness > 0.5 && Math.random() < 0.4;
+          this.doubleBlinkPending = !this.doubleBlinkPending && Math.random() < (0.12 + this.h.sleepiness * 0.1);
+        }
+      }
+    } else this.blinkPhase = -1;
+
+    const gx = clamp(this.imuRoll / 45, -1.2, 1.2);
+    const gy = clamp(this.imuPitch / 45, -1.2, 1.2);
+    stepSpring(this.sp.gazeX, this.gazeTargetX, dt, 140, 18);
+    stepSpring(this.sp.gazeY, this.gazeTargetY, dt, 140, 18);
+    stepSpring(this.sp.imuX,  gx * 0.55 - Math.sin(this.t * 1.4) * gx * 0.12, dt, 400, 24);
+    stepSpring(this.sp.imuY,  gy * 0.48, dt, 400, 24);
+    stepSpring(this.sp.turn,  gx * 0.42, dt, 180, 18); // Spherical head turn from tilt
+
+    stepSpring(this.sp.w, pose.w, dt, 180, 15);
+    stepSpring(this.sp.h, pose.h, dt, 180, 15);
+    stepSpring(this.sp.lidT, pose.lidT, dt, 180, 16);
+    stepSpring(this.sp.lidTAng, pose.lidTAng, dt, 180, 16);
+    stepSpring(this.sp.lidB, pose.lidB, dt, 180, 15);
+    stepSpring(this.sp.mouthC, pose.mouthC, dt, 160, 15);
+    stepSpring(this.sp.mouthO, pose.mouthO, dt, 190, 15);
+    stepSpring(this.sp.blush, pose.blush, dt, 90, 14);
+    stepSpring(this.sp.pupilS, pose.pupilS, dt, 200, 17);
+    stepSpring(this.sp.jellyX, 0, dt, 135, 8.2);
+    stepSpring(this.sp.jellyY, 0, dt, 135, 8.2);
+
+    const targetScale = this.mode === 'pickup' ? (this.modeTimer < 0.14 ? 0.86 : 1.18) : (this.mode === 'desk' ? 0.88 : 1.0);
+    stepSpring(this.sp.scaleAll, targetScale, dt, 170, 13);
+    stepSpring(this.sp.peekX, this.mode === 'peeking' ? 0.56 : 0, dt, 110, 15);
+
+    this.haptics.update(dt);
+  }
+
+  getBlinkClosure() {
+    let closure = 0;
+    if (this.kindSwitchT < 1 && currentSkin !== 'grokbot') closure = Math.max(closure, 1 - Math.abs(this.kindSwitchT * 2 - 1));
+    if (this.blinkPhase >= 0) {
+      let c = 0;
+      if (this.blinkPhase < 0.32) c = Math.pow(this.blinkPhase / 0.32, 2);
+      else if (this.blinkPhase < 0.44) c = 1.0;
+      else c = Math.pow(1 - (this.blinkPhase - 0.44) / 0.56, 2.2);
+      if (this.incompleteBlink) c *= 0.72;
+      closure = Math.max(closure, c);
+    }
+    return clamp(closure, 0, 1);
+  }
+}
+
+/* ============================================================================
+ * 5. MULTI-STYLE AMOLED FACE RENDERER (12 Eye Designs + GrokBot Spherical Projection)
+ * ============================================================================ */
+const faceCanvas = document.createElement('canvas');
+faceCanvas.width = 424; faceCanvas.height = 1040;
+const fctx = faceCanvas.getContext('2d');
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+function drawHeart(ctx, cx, cy, size) {
+  ctx.beginPath(); const s = size * 0.55;
+  ctx.moveTo(cx, cy + s * 0.85);
+  ctx.bezierCurveTo(cx - s * 1.45, cy - s * 0.1, cx - s * 1.1, cy - s * 1.25, cx, cy - s * 0.35);
+  ctx.bezierCurveTo(cx + s * 1.1, cy - s * 1.25, cx + s * 1.45, cy - s * 0.1, cx, cy + s * 0.85);
+  ctx.closePath(); ctx.fill();
+}
+function drawStar4(ctx, cx, cy, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4, rad = i % 2 === 0 ? r : r * 0.28;
+    if (i === 0) ctx.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    else ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+}
+function drawStar5(ctx, cx, cy, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2, rad = i % 2 === 0 ? r : r * 0.44;
+    if (i === 0) ctx.moveTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+    else ctx.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+// GrokBot spherical eye projection helper (ported from grokbot-web/geometry.ts)
+function projectEyeSphere(offsetX, radius, turn) {
+  const baseLon = Math.asin(clamp(offsetX / Math.max(radius, 1), -0.96, 0.96));
+  const lon = baseLon + turn;
+  const depth = Math.cos(lon);
+  const persp = Math.max(depth, 0.02) / Math.max(Math.cos(baseLon), 0.02);
+  return { x: radius * Math.sin(lon), scaleX: clamp(persp, 0.02, 2.2), visible: depth > 0.04 };
+}
+
+function renderGrokBotStyle(ctx, bot, skin, gx, gy, turn, blinkScale, scaleAll) {
+  const rings = bot.getDisplayedGrokRings();
+  const eyeCol = skinColor(skin, -1, 1);
+  const glowCol = skinColor(skin, -1, 0.48);
+
+  // Compute centroids of both eyes so we can frame them boldly on Band 10's 212x520 screen
+  const centroids = rings.map(ring => {
+    let cx = 0, cy = 0;
+    const n = ring.length / 2;
+    for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; }
+    return { x: cx / n, y: cy / n };
+  });
+  const pairCX = (centroids[0].x + centroids[1].x) / 2;
+  const pairCY = (centroids[0].y + centroids[1].y) / 2;
+
+  ctx.save();
+  // Optional care-prototype colored spherical body behind eyes
+  if (showGrokBodyOrb) {
+    const bodyHue = ((150 + lookHueShift) % 360 + 360) % 360;
+    const g = ctx.createRadialGradient(-36, -42, 18, 0, 0, 175 * scaleAll);
+    g.addColorStop(0, `hsl(${bodyHue}, 62%, 52%)`);
+    g.addColorStop(1, `hsl(${bodyHue}, 58%, 28%)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 166 * scaleAll, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // When showing bare glowing eyes on AMOLED (no body orb), scale larger & pull pair center 68% toward screen center
+  // while preserving 32% of GrokBot's signature expressive gaze/head offset!
+  const unitScale = (showGrokBodyOrb ? 1.56 : 2.55) * lookEyeScale * scaleAll;
+  const pullCenter = showGrokBodyOrb ? 0.0 : 0.68;
+  const refX = GROK_FACE_CENTER + (pairCX - GROK_FACE_CENTER) * pullCenter;
+  const refY = GROK_FACE_CENTER + (pairCY - GROK_FACE_CENTER) * pullCenter;
+
+  ctx.fillStyle = eyeCol;
+  ctx.shadowColor = glowCol;
+  ctx.shadowBlur = showGrokBodyOrb ? 8 : 24;
+
+  const headR = 105;
+  for (let ei = 0; ei < rings.length; ei++) {
+    const ring = rings[ei];
+    const cx = centroids[ei].x, cy = centroids[ei].y;
+    const dx = cx - refX;
+    const dy = cy - refY;
+    const sp = useSphereProjection
+      ? projectEyeSphere(dx, headR, turn)
+      : { x: dx, scaleX: 1, visible: true };
+    if (!sp.visible) continue;
+
+    ctx.save();
+    ctx.translate((sp.x + gx * 14) * unitScale, (dy + gy * 12) * unitScale);
+    ctx.scale(sp.scaleX * unitScale, Math.max(0.05, blinkScale) * unitScale);
+    ctx.beginPath();
+    ctx.moveTo(ring[0] - cx, ring[1] - cy);
+    for (let i = 2; i < ring.length; i += 2) ctx.lineTo(ring[i] - cx, ring[i + 1] - cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function renderLovotEye(ctx, side, ew, eh, gx, gy, bot, skin, blinkC) {
+  // LOVOT 6-Layer Eye Display: Sclera -> Iris radial gradient -> Dynamic Pupil -> Dual Glint -> Sky Reflection -> Lids
+  const baseH = ((skin.leftHue + lookHueShift) % 360 + 360) % 360;
+  const rx = ew * 0.5, ry = eh * 0.5;
+  ctx.save();
+  // Clip to eye oval
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+
+  // Layer 1: Warm soft sclera (white)
+  const scG = ctx.createRadialGradient(0, -ry * 0.2, rx * 0.2, 0, 0, ry);
+  scG.addColorStop(0, '#fffef9'); scG.addColorStop(0.78, '#e8edf7'); scG.addColorStop(1, '#94a3b8');
+  ctx.fillStyle = scG;
+  ctx.fillRect(-rx, -ry, ew, eh);
+
+  // Layer 2: Rich multi-ring Iris
+  const ix = gx * rx * 0.26, iy = gy * ry * 0.22;
+  const irisR = Math.min(rx, ry) * 0.78;
+  const irisG = ctx.createRadialGradient(ix, iy + irisR * 0.2, irisR * 0.15, ix, iy, irisR);
+  irisG.addColorStop(0, `hsl(${(baseH + 28) % 360}, 92%, 74%)`);
+  irisG.addColorStop(0.55, `hsl(${baseH}, 85%, 52%)`);
+  irisG.addColorStop(0.88, `hsl(${(baseH + 340) % 360}, 82%, 28%)`);
+  irisG.addColorStop(1, `hsl(${baseH}, 70%, 14%)`);
+  ctx.fillStyle = irisG;
+  ctx.beginPath(); ctx.arc(ix, iy, irisR, 0, Math.PI * 2); ctx.fill();
+
+  // Subtle iris fibrous lines
+  ctx.strokeStyle = `hsla(${(baseH + 40) % 360}, 95%, 82%, 0.24)`;
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(ix + Math.cos(a) * irisR * 0.42, iy + Math.sin(a) * irisR * 0.42);
+    ctx.lineTo(ix + Math.cos(a) * irisR * 0.88, iy + Math.sin(a) * irisR * 0.88);
+    ctx.stroke();
+  }
+
+  // Layer 3: Arousal-reactive dark Pupil
+  const arousalDilate = clamp(1 + bot.pad.a * 0.22 + bot.h.affection * 0.12, 0.65, 1.35);
+  const pR = irisR * 0.48 * bot.sp.pupilS.x * arousalDilate;
+  ctx.fillStyle = '#070912';
+  ctx.beginPath(); ctx.arc(ix, iy, clamp(pR, 8, irisR * 0.78), 0, Math.PI * 2); ctx.fill();
+
+  // Layer 4: Upper window/sky translucent reflection arc
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(ix, iy - irisR * 0.48, irisR * 0.65, irisR * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Layer 5: Dual glossy Catchlights (trembling subtly when emotional)
+  if (blinkC < 0.5) {
+    const trem = Math.sin(bot.t * 5.2 + side) * 1.4;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.beginPath(); ctx.arc(ix - irisR * 0.34 + trem, iy - irisR * 0.32, irisR * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.beginPath(); ctx.arc(ix + irisR * 0.30, iy + irisR * 0.28, irisR * 0.10, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderEveEye(ctx, side, ew, eh, bot, skin) {
+  // Pixar WALL-E EVE: curved glowing blue dome + horizontal CRT scanlines
+  const col = skinColor(skin, side, 1);
+  const glow = skinColor(skin, side, 0.75);
+  ctx.save();
+  ctx.shadowColor = glow; ctx.shadowBlur = 28;
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  // Slightly tilted almond/visor ellipse
+  ctx.ellipse(0, 0, ew * 0.52, eh * 0.48, side * -0.14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Inner bright core
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(0, -eh * 0.05, ew * 0.34, eh * 0.26, side * -0.14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Signature EVE horizontal scanline bands
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  for (let y = -eh * 0.55; y <= eh * 0.55; y += 9.5) {
+    ctx.fillRect(-ew * 0.6, y, ew * 1.2, 3.2);
+  }
+  ctx.restore();
+}
+
+function renderNothingDotEye(ctx, side, ew, eh, gx, gy, bot, skin, blinkC) {
+  // Nothing Phone Glyph / Dot Matrix LED grid eye!
+  const cols = 9, rows = 11;
+  const cellW = ew / cols, cellH = eh / rows;
+  const dotR = Math.min(cellW, cellH) * 0.38;
+  const litMain = skinColor(skin, side, 1);
+  const lidT = clamp(bot.sp.lidT.x + blinkC * 0.88, 0, 0.96);
+  const lidB = clamp(bot.sp.lidB.x, 0, 0.75);
+  const slope = (bot.sp.lidTAng.x * side) / 45;
+  const pCx = (cols - 1) / 2 + gx * 1.6;
+  const pCy = (rows - 1) / 2 + gy * 1.8;
+
+  ctx.save();
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const nx = (c - (cols - 1) / 2) / ((cols - 1) / 2);
+      const ny = (r - (rows - 1) / 2) / ((rows - 1) / 2);
+      if (nx * nx + ny * ny > 1.08) continue; // pill/oval mask
+      const uY = (r / (rows - 1));
+      const cutT = lidT + nx * slope * 0.35;
+      const cutB = 1 - lidB * (1 - 0.55 * nx * nx);
+      const isOff = uY < cutT || uY > cutB;
+      // Subtle dim LED matrix off-dot
+      const px = -ew / 2 + (c + 0.5) * cellW;
+      const py = -eh / 2 + (r + 0.5) * cellH;
+      if (isOff) {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.beginPath(); ctx.arc(px, py, dotR * 0.65, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      // Iconic Nothing Red accent dot at top-outer corner or pupil
+      const isPupil = Math.hypot(c - pCx, r - pCy) < 1.35 * bot.sp.pupilS.x;
+      if (isPupil) {
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = 'rgba(239, 68, 68, 0.8)'; ctx.shadowBlur = 10;
+      } else {
+        ctx.fillStyle = litMain;
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.5)'; ctx.shadowBlur = 8;
+      }
+      ctx.beginPath(); ctx.arc(px, py, dotR, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function renderNekoEye(ctx, side, ew, eh, gx, gy, bot, skin, blinkC) {
+  // Cat eye: pointed almond outer + vertical slit pupil that dilates round when happy/aroused!
+  const col = skinColor(skin, side, 1);
+  const glow = skinColor(skin, side, 0.55);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-ew * 0.52, 0);
+  ctx.quadraticCurveTo(0, -eh * 0.62, ew * 0.52, 0);
+  ctx.quadraticCurveTo(0, eh * 0.62, -ew * 0.52, 0);
+  ctx.closePath();
+  ctx.save();
+  ctx.shadowColor = glow; ctx.shadowBlur = 22;
+  ctx.fillStyle = col;
+  ctx.fill();
+  ctx.restore();
+  ctx.clip();
+
+  // Dynamic slit width: calm = narrow slit (0.18), excited/happy/petting = huge round pupil (0.52)!
+  const dilate = clamp(0.18 + Math.max(0, bot.pad.p) * 0.25 + bot.petGlow * 0.25 + Math.max(0, bot.pad.a) * 0.16, 0.14, 0.54);
+  const px = gx * ew * 0.16, py = gy * eh * 0.10;
+  ctx.fillStyle = '#090d07';
+  ctx.beginPath();
+  ctx.ellipse(px, py, ew * 0.42 * dilate * bot.sp.pupilS.x, eh * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (blinkC < 0.5) {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.arc(px - ew * 0.14, py - eh * 0.16, Math.min(ew, eh) * 0.11, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function renderMochiPixelEye(ctx, side, ew, eh, gx, gy, bot, skin) {
+  // Crisp 8-bit pixel-art blocks (Dasai Mochi / BMO / Tamagotchi aesthetic)
+  const col = skinColor(skin, side, 1);
+  const pxSize = 14;
+  const cols = Math.max(4, Math.round(ew / pxSize));
+  const rows = Math.max(4, Math.round(eh / pxSize));
+  const ox = -cols * pxSize / 2, oy = -rows * pxSize / 2;
+  ctx.save();
+  ctx.fillStyle = col;
+  ctx.shadowColor = skinColor(skin, side, 0.45); ctx.shadowBlur = 12;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // Chamfer 4 corners for classic pixel rounded look
+      const corner = (r === 0 || r === rows - 1) && (c === 0 || c === cols - 1);
+      if (corner) continue;
+      ctx.fillRect(ox + c * pxSize + 1, oy + r * pxSize + 1, pxSize - 2, pxSize - 2);
+    }
+  }
+  // Pixel highlight block
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(ox + pxSize + 1, oy + pxSize + 1, pxSize * 1.4, pxSize * 1.4);
+  ctx.restore();
+}
+
+function renderCyberEye(ctx, side, ew, eh, gx, gy, bot, skin) {
+  // Sharp angular cyber-visor polygon + HUD targeting reticle
+  const col = skinColor(skin, side, 1);
+  const glow = skinColor(skin, side, 0.65);
+  const w2 = ew * 0.52, h2 = eh * 0.46;
+  ctx.save();
+  ctx.beginPath();
+  if (side < 0) {
+    ctx.moveTo(-w2, -h2 * 0.7); ctx.lineTo(w2 * 0.72, -h2); ctx.lineTo(w2, h2 * 0.45);
+    ctx.lineTo(w2 * 0.55, h2); ctx.lineTo(-w2 * 0.82, h2 * 0.85); ctx.lineTo(-w2, -h2 * 0.7);
+  } else {
+    ctx.moveTo(w2, -h2 * 0.7); ctx.lineTo(-w2 * 0.72, -h2); ctx.lineTo(-w2, h2 * 0.45);
+    ctx.lineTo(-w2 * 0.55, h2); ctx.lineTo(w2 * 0.82, h2 * 0.85); ctx.lineTo(w2, -h2 * 0.7);
+  }
+  ctx.closePath();
+  ctx.fillStyle = col;
+  ctx.shadowColor = glow; ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Inner HUD reticle ring
+  const rx = gx * 12, ry = gy * 10;
+  ctx.strokeStyle = 'rgba(0,0,0,0.62)';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(rx, ry, Math.min(ew, eh) * 0.24, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(rx, ry, Math.min(ew, eh) * 0.14, bot.t * 2.5, bot.t * 2.5 + Math.PI * 1.3); ctx.stroke();
+  ctx.restore();
+}
+
+function renderFaceToCanvas(bot, skinKey, orient) {
+  const skin = SKINS[skinKey];
+  const W = faceCanvas.width, H = faceCanvas.height;
+  const ctx = fctx;
+
+  ctx.save();
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.beginPath(); ctx.roundRect(0, 0, W, H, W / 2); ctx.clip();
+
+  ctx.translate(W / 2, H / 2);
+  let stageW = W, stageH = H;
+  if (orient === 'landscape') { ctx.rotate(Math.PI / 2); stageW = H; stageH = W; }
+
+  const hVib = bot.haptics.currentAmp;
+  const shakeMag = bot.screenShake * 14 + hVib * 3.5;
+  if (shakeMag > 0.2) ctx.translate((Math.random() - 0.5) * shakeMag, (Math.random() - 0.5) * shakeMag);
+
+  const breath = Math.sin(bot.t * 2.1);
+  const microX = Math.sin(bot.t * 3.7) * 2.2 + Math.cos(bot.t * 6.1) * 1.1;
+  const microY = breath * 5.0 + Math.sin(bot.t * 4.9) * 1.2;
+
+  // Nod & Bounce impulse offsets (from GrokBot)
+  const nodY = bot.nodT >= 0 ? Math.sin(bot.nodT * Math.PI * 4.5) * 24 * (1 - bot.nodT / 0.65) : 0;
+  const bounceY = bot.bounceT >= 0 ? -Math.abs(Math.sin(bot.bounceT * Math.PI * 3.5)) * 42 * (1 - bot.bounceT / 0.55) : 0;
+
+  let walkBounceY = 0, squashX = 1, squashY = 1;
+  if (bot.mode === 'walking') {
+    const b = Math.abs(Math.sin(bot.t * Math.PI * 1.8));
+    walkBounceY = -b * 18; squashY = 1 + (b - 0.5) * 0.09; squashX = 1 / Math.sqrt(squashY);
+  } else if (bot.mode === 'running') {
+    const b = Math.abs(Math.sin(bot.t * Math.PI * 3.0));
+    walkBounceY = -b * 26; squashY = 1 + (b - 0.5) * 0.16; squashX = 1 / Math.sqrt(squashY);
+  } else if (bot.mode === 'desk') {
+    walkBounceY = orient === 'landscape' ? 36 : 120;
+  }
+
+  squashX *= clamp(1 + bot.sp.jellyX.x * 0.06 - bot.sp.jellyY.x * 0.04, 0.78, 1.25);
+  squashY *= clamp(1 + bot.sp.jellyY.x * 0.07, 0.76, 1.28);
+
+  const gazeRangeX = orient === 'landscape' ? 132 : 44;
+  const gazeRangeY = orient === 'landscape' ? 44 : 90;
+  const gxTotal = clamp(bot.sp.gazeX.x + bot.sp.imuX.x * 0.85, -1.25, 1.25);
+  const gyTotal = clamp(bot.sp.gazeY.x + bot.sp.imuY.x * 0.85, -1.25, 1.25);
+  const peekShift = bot.sp.peekX.x * (stageW * 0.44);
+
+  const faceCX = gxTotal * gazeRangeX + microX + peekShift;
+  const faceCY = gyTotal * gazeRangeY + microY + walkBounceY + nodY + bounceY;
+
+  const scaleAll = bot.sp.scaleAll.x * (orient === 'landscape' ? 1.15 : 1.0);
+  const blinkC = bot.getBlinkClosure();
+  const blinkScaleX = 1 + blinkC * 0.12;
+  const blinkScaleY = Math.max(0.05, 1 - blinkC * 0.95);
+  const totalTurn = bot.sp.turn.x + bot.spinAngle;
+
+  // Ambient overlays (charging orbs, knock ripple, dust, DeskBot LED)
+  if (skin.hasStatusDot) {
+    ctx.save();
+    const dotY = orient === 'landscape' ? -stageH * 0.38 : -stageH * 0.34;
+    ctx.fillStyle = bot.mode === 'charging' ? '#facc15' : '#22c55e';
+    ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(0, dotY, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (bot.chargeOrbs.length > 0) {
+    ctx.save();
+    for (const o of bot.chargeOrbs) {
+      ctx.fillStyle = `rgba(74, 222, 128, ${o.life * 0.95})`;
+      ctx.shadowColor = '#22c55e'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(o.x * stageW * 0.35, o.y * stageH * 0.44, 6 + o.life * 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (bot.knockRipple > 0.01) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,255,255,${bot.knockRipple * 0.65})`;
+    ctx.lineWidth = 4 * bot.knockRipple;
+    ctx.beginPath(); ctx.arc(0, 0, 26 + (1 - bot.knockRipple) * 170, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (bot.dustPos.active) {
+    ctx.save(); ctx.fillStyle = 'rgba(226,232,240,0.75)'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(bot.dustPos.x * stageW * 0.32, bot.dustPos.y * stageH * 0.28, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(faceCX, faceCY);
+  ctx.scale(squashX, squashY);
+
+  // --- Branch 1: Native GrokBot 25-Expression 48-point Ring Engine ---
+  if (skin.renderer === 'grokbot') {
+    renderGrokBotStyle(ctx, bot, skin, gxTotal, gyTotal, totalTurn, 1 - blinkC, scaleAll);
+  } else {
+    // --- Branch 2: Parametric & Stylized Multi-Renderer (11 distinct eye families) ---
+    ctx.scale(scaleAll * lookEyeScale, scaleAll * lookEyeScale);
+    const baseW = skin.eyeW * bot.sp.w.x;
+    const baseH = skin.eyeH * bot.sp.h.x;
+    const gap = skin.gap + (bot.activeMood === 'sneezeA' ? -22 : 0);
+    const offsetX = (baseW + gap) / 2;
+    const headR = 178;
+
+    const drawStyledEye = (side) => {
+      const sp = useSphereProjection
+        ? projectEyeSphere(side * offsetX, headR, totalTurn)
+        : { x: side * offsetX, scaleX: 1, visible: true };
+      if (!sp.visible) return;
+
+      const lookPersp = 1 + side * gxTotal * 0.10;
+      const ew = baseW * lookPersp * blinkScaleX;
+      const eh = baseH * lookPersp * (skin.renderer === 'nothing' ? 1 : blinkScaleY);
+      const eyeCol = skinColor(skin, side, 1);
+      const glowCol = skinColor(skin, side, 0.55);
+      const kind = bot.renderedKind;
+
+      ctx.save();
+      ctx.translate(sp.x, 0);
+      ctx.scale(sp.scaleX, 1);
+      ctx.rotate((bot.imuRoll * 0.11 * Math.PI) / 180);
+
+      // Special EyeKinds (shared across all non-grokbot skins!)
+      if (kind === 'heart') {
+        ctx.fillStyle = '#ff4d8d'; ctx.shadowColor = 'rgba(255,77,141,0.75)'; ctx.shadowBlur = 22;
+        drawHeart(ctx, 0, 4, Math.max(ew, eh) * 0.92 * (1 + 0.08 * Math.sin(bot.t * 8)));
+        ctx.restore(); return;
+      }
+      if (kind === 'spiral') {
+        ctx.strokeStyle = eyeCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 18;
+        ctx.lineWidth = 12; ctx.lineCap = 'round';
+        ctx.rotate(bot.t * 7.5 * (side < 0 ? 1 : -1));
+        ctx.beginPath();
+        const maxR = Math.min(ew, eh) * 0.48;
+        for (let a = 0; a < Math.PI * 5.2; a += 0.18) {
+          const r = (a / (Math.PI * 5.2)) * maxR;
+          if (a === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.stroke(); ctx.restore(); return;
+      }
+      if (kind === 'chevron') {
+        ctx.strokeStyle = eyeCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 16;
+        ctx.lineWidth = 15; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const s = ew * 0.36; ctx.beginPath();
+        if (side < 0) { ctx.moveTo(-s, -s * 0.7); ctx.lineTo(s * 0.65, 0); ctx.lineTo(-s, s * 0.7); }
+        else { ctx.moveTo(s, -s * 0.7); ctx.lineTo(-s * 0.65, 0); ctx.lineTo(s, s * 0.7); }
+        ctx.stroke(); ctx.restore(); return;
+      }
+      if (kind === 'wink' && side > 0) {
+        ctx.strokeStyle = eyeCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 16;
+        ctx.lineWidth = 14; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 14, ew * 0.38, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.restore(); return;
+      }
+
+      // Render skin-specific eye body
+      if (skin.renderer === 'lovot') renderLovotEye(ctx, side, ew, eh, gxTotal, gyTotal, bot, skin, blinkC);
+      else if (skin.renderer === 'eve') renderEveEye(ctx, side, ew, eh, bot, skin);
+      else if (skin.renderer === 'nothing') renderNothingDotEye(ctx, side, ew, eh, gxTotal, gyTotal, bot, skin, blinkC);
+      else if (skin.renderer === 'neko') renderNekoEye(ctx, side, ew, eh, gxTotal, gyTotal, bot, skin, blinkC);
+      else if (skin.renderer === 'mochi') renderMochiPixelEye(ctx, side, ew, eh, gxTotal, gyTotal, bot, skin);
+      else if (skin.renderer === 'cyber') renderCyberEye(ctx, side, ew, eh, gxTotal, gyTotal, bot, skin);
+      else {
+        // Classic parametric glowing eye (STARBOY / NEO / DeskBot / Keychain / Odd-Eye)
+        ctx.fillStyle = eyeCol; ctx.shadowColor = glowCol; ctx.shadowBlur = 22;
+        drawRoundedRect(ctx, -ew / 2, -eh / 2, ew, eh, Math.min(ew, eh) * skin.baseRadius);
+        ctx.fill(); ctx.shadowBlur = 0;
+
+        if (skin.hasPupil && blinkC < 0.65 && bot.sp.lidT.x < 0.75) {
+          const pR = Math.min(ew, eh) * 0.24 * bot.sp.pupilS.x;
+          ctx.fillStyle = '#0e0a14';
+          ctx.beginPath();
+          ctx.ellipse(gxTotal * ew * 0.14, gyTotal * eh * 0.12, pR * 0.85, pR * 1.12, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const pose = MOOD_POSES[bot.activeMood] || MOOD_POSES.normal;
+        if (pose.glint > 0.1 && blinkC < 0.5 && bot.sp.lidT.x < 0.65) {
+          const tremX = Math.sin(bot.t * 5.2 + side) * 1.4, tremY = Math.cos(bot.t * 4.7 + side) * 1.1;
+          const glR = Math.min(ew, eh) * 0.12 * pose.glint;
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.beginPath(); ctx.arc(-ew * 0.19 + gxTotal * 5 + tremX, -eh * 0.21 + gyTotal * 4 + tremY, glR, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.beginPath(); ctx.arc(ew * 0.14 + gxTotal * 3, eh * 0.16 + gyTotal * 3, glR * 0.42, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Black subtraction lids (skipped for Nothing Dot because dots mask themselves)
+      if (skin.renderer !== 'nothing') {
+        const lidT = clamp(bot.sp.lidT.x, 0, 0.96);
+        if (lidT > 0.01) {
+          ctx.save();
+          ctx.translate(0, -eh / 2 + eh * lidT);
+          ctx.rotate((bot.sp.lidTAng.x * side * Math.PI) / 180);
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(-ew * 1.0, -eh * 1.25, ew * 2.0, eh * 1.25);
+          if (lidT > 0.8) {
+            ctx.strokeStyle = eyeCol; ctx.lineWidth = 6; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-ew * 0.42, 0); ctx.quadraticCurveTo(0, 10, ew * 0.42, 0); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        const lidB = clamp(bot.sp.lidB.x, 0, 0.78);
+        if (lidB > 0.02) {
+          ctx.save(); ctx.fillStyle = '#000000';
+          ctx.beginPath(); ctx.ellipse(0, eh / 2 - eh * lidB + eh * 0.56, ew * 0.74, eh * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    };
+
+    drawStyledEye(-1);
+    drawStyledEye(+1);
+
+    // Cheeks
+    const blushAlpha = clamp(bot.sp.blush.x, 0, 1);
+    if ((skin.hasCheeks || skin.renderer === 'lovot' || skin.renderer === 'neko' || blushAlpha > 0.6) && blushAlpha > 0.06) {
+      ctx.save(); ctx.globalAlpha = blushAlpha * 0.72;
+      ctx.fillStyle = 'rgba(255, 115, 175, 0.52)';
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.ellipse(s * (offsetX + baseW * 0.2), baseH * 0.54, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Mouth (including Neko :3 cat mouth & Mochi 8-bit mouth)
+    const mouthOpen = clamp(bot.sp.mouthO.x, 0, 1);
+    const showMouth = skin.hasMouth || skin.renderer === 'neko' || skin.renderer === 'mochi' || mouthOpen > 0.28 || bot.activeMood === 'munch';
+    if (showMouth) {
+      ctx.save();
+      const my = baseH * 0.56 + 10;
+      const mCol = skinColor(skin, -1, 1);
+      ctx.strokeStyle = mCol; ctx.fillStyle = mCol;
+      ctx.shadowColor = skinColor(skin, -1, 0.45); ctx.shadowBlur = 10;
+      ctx.lineWidth = 7; ctx.lineCap = 'round';
+      if (skin.renderer === 'neko' && mouthOpen < 0.35) {
+        // Cute cat :3 mouth
+        ctx.beginPath();
+        ctx.arc(-11, my, 11, 0.15 * Math.PI, 0.92 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(11, my, 11, 0.08 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      } else if (mouthOpen > 0.35) {
+        const munchAnim = bot.activeMood === 'munch' ? (0.45 + 0.55 * Math.abs(Math.sin(bot.t * 10))) : 1;
+        ctx.beginPath(); ctx.ellipse(0, my + 4, 18, 17 * mouthOpen * munchAnim, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const mw = 30, curve = bot.sp.mouthC.x * 20;
+        ctx.beginPath(); ctx.moveTo(-mw / 2, my); ctx.quadraticCurveTo(0, my + curve, mw / 2, my); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Shared Procedural Overlay Decorations (Zzz, Hearts, Sparkle, Stars, Sweat, Tears, Anger)
+  const pose = MOOD_POSES[bot.activeMood] || MOOD_POSES.normal;
+  const decor = pose.decor;
+  if (decor === 'zzz') {
+    ctx.save(); ctx.font = 'bold 26px ui-monospace, monospace'; ctx.fillStyle = '#a5b4fc';
+    for (let i = 0; i < 3; i++) {
+      const ph = (bot.t * 0.38 + i / 3) % 1;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+      ctx.save(); ctx.translate(86 + ph * 34 + Math.sin(ph * 9 + i) * 6, -78 - ph * 82);
+      ctx.scale(0.55 + ph * 0.65, 0.55 + ph * 0.65); ctx.fillText('Z', 0, 0); ctx.restore();
+    }
+    ctx.restore();
+  } else if (decor === 'hearts') {
+    ctx.save(); ctx.fillStyle = '#ff5da2';
+    for (let i = 0; i < 4; i++) {
+      const ph = (bot.t * 0.42 + i * 0.27) % 1;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+      drawHeart(ctx, (i % 2 === 0 ? -1 : 1) * (75 + i * 15) + Math.sin(bot.t * 2.2 + i) * 14, 50 - ph * 190, 10 + 14 * Math.sin(ph * Math.PI));
+    }
+    ctx.restore();
+  } else if (decor === 'sparkle') {
+    ctx.save(); ctx.fillStyle = '#fef08a';
+    const spots = [[-126,-86],[124,-90],[-116,60],[120,54],[0,-116]];
+    for (let i = 0; i < spots.length; i++) {
+      const tw = Math.sin(bot.t * 3.8 + i * 1.7);
+      if (tw > 0) { ctx.globalAlpha = tw * 0.92; drawStar4(ctx, spots[i][0], spots[i][1], 13 * tw); }
+    }
+    ctx.restore();
+  } else if (decor === 'stars') {
+    ctx.save(); ctx.fillStyle = '#fde047';
+    for (let i = 0; i < 3; i++) {
+      const a = bot.t * 3.8 + (i * Math.PI * 2) / 3;
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(a);
+      drawStar5(ctx, Math.cos(a) * 96, -108 + Math.sin(a) * 18, 11 + 5.5 * Math.sin(a));
+    }
+    ctx.restore();
+  } else if (decor === 'sweat') {
+    ctx.save(); const ph = (bot.t * 0.58) % 1; const life = Math.sin(ph * Math.PI);
+    ctx.globalAlpha = life * 0.9; ctx.fillStyle = '#38bdf8';
+    const sx = 120, sy = -84 + ph * 62, r = 10.5 * life;
+    ctx.beginPath(); ctx.moveTo(sx, sy - r * 1.6); ctx.quadraticCurveTo(sx + r, sy, sx, sy + r); ctx.quadraticCurveTo(sx - r, sy, sx, sy - r * 1.6); ctx.fill();
+    ctx.restore();
+  } else if (decor === 'tears') {
+    ctx.save(); ctx.fillStyle = '#60a5fa';
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 2; k++) {
+        const ph = (bot.t * 0.68 + k * 0.5 + (s > 0 ? 0.25 : 0)) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.9;
+        ctx.beginPath(); ctx.arc(s * 82, 42 + ph * ph * 108, 7.5 * (1 - ph * 0.3), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  } else if (decor === 'anger') {
+    ctx.save(); const p = 1 + 0.18 * Math.sin(bot.t * 9.5);
+    ctx.translate(114, -90); ctx.scale(p, p); ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(6, -17); ctx.quadraticCurveTo(6, -6, 17, -6); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ============================================================================
+ * 6. 1:1 MILLIMETER 3D BAND 10 VIEWER (Three.js WebGL + Silent Canvas 3D Fallback)
+ * ============================================================================ */
+let threeReady = false;
+let threeState = null;
+
+function initSoftware3DViewer(container) {
+  const cvs = document.createElement('canvas');
+  cvs.style.cssText = 'display:block;width:100%;height:100%;';
+  container.appendChild(cvs);
+  const ctx = cvs.getContext('2d');
+  document.getElementById('chipEngine').textContent = 'Canvas 3D 1:1mm';
+
+  const FINISH_HEX = {
+    black:   { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, body:'#2f3542', side:'#1b2029', rim:'#6b778d', strap:'#1c2029' },
+    silver:  { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, body:'#cfd5de', side:'#8d96a6', rim:'#f1f5f9', strap:'#d8dde6' },
+    rose:    { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, body:'#dfb8b5', side:'#a6807d', rim:'#f7e0de', strap:'#d8b2b0' },
+    gold:    { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, body:'#d8be8a', side:'#9c8556', rim:'#f5e7c4', strap:'#c8b288' },
+    ceramic: { label:'47.74×23.94×10.95mm (Cer)', ceramic:true,  body:'#f3f2ee', side:'#c8c6be', rim:'#ffffff', strap:'#ecebe7' }
+  };
+  let finish = FINISH_HEX.black, currentMount = 'keychain', currentOrient = 'portrait', imuLinked = true;
+  let rotY = -0.36, rotX = 0.12, targetRotY = -0.36, targetRotX = 0.12, zoom = 1.0, targetZoom = 1.0;
+  let dragging = false, lastX = 0, lastY = 0;
+
+  container.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; container.setPointerCapture(e.pointerId); });
+  container.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    targetRotY += (e.clientX - lastX) * 0.012; targetRotX = clamp(targetRotX + (e.clientY - lastY) * 0.012, -1.1, 1.1);
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  container.addEventListener('pointerup', () => { dragging = false; });
+  container.addEventListener('pointercancel', () => { dragging = false; });
+  container.addEventListener('wheel', (e) => { e.preventDefault(); targetZoom = clamp(targetZoom - e.deltaY * 0.0008, 0.65, 1.65); }, { passive: false });
+
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = container.clientWidth || 400, h = container.clientHeight || 340;
+    cvs.width = Math.round(w * dpr); cvs.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize(); window.addEventListener('resize', resize);
+
+  const proj = (x, y, z, ry, rx, scale, cx, cy) => {
+    const x1 = x * Math.cos(ry) + z * Math.sin(ry), z1 = -x * Math.sin(ry) + z * Math.cos(ry);
+    const y2 = y * Math.cos(rx) - z1 * Math.sin(rx), z2 = y * Math.sin(rx) + z1 * Math.cos(rx);
+    const persp = 240 / (240 - z2);
+    return { sx: cx + x1 * scale * persp, sy: cy - y2 * scale * persp };
+  };
+
+  threeState = {
+    setMount(m) { currentMount = m; },
+    setFinish(k) { finish = FINISH_HEX[k] || FINISH_HEX.black; return finish.label; },
+    setCam(p) {
+      if (p === 'front') { targetRotY = 0; targetRotX = 0; }
+      else if (p === 'angle') { targetRotY = -0.36; targetRotX = 0.12; }
+      else if (p === 'back') { targetRotY = Math.PI - 0.25; targetRotX = 0.08; }
+    },
+    setOrient(o) { currentOrient = o; },
+    setImuLinked(v) { imuLinked = v; },
+    resize,
+    render(bot, t) {
+      rotY += (targetRotY - rotY) * 0.14; rotX += (targetRotX - rotX) * 0.14; zoom += (targetZoom - zoom) * 0.12;
+      if (imuLinked && dragging) {
+        bot.imuRoll = clamp((rotY * 180 / Math.PI) * 0.9, -70, 70);
+        bot.imuPitch = clamp((rotX * 180 / Math.PI) * 0.9, -70, 70);
+        document.getElementById('rollSlider').value = Math.round(bot.imuRoll); document.getElementById('rollVal').textContent = Math.round(bot.imuRoll) + '°';
+        document.getElementById('pitchSlider').value = Math.round(bot.imuPitch); document.getElementById('pitchVal').textContent = Math.round(bot.imuPitch) + '°';
+      }
+      const w = container.clientWidth || 400, h = container.clientHeight || 340;
+      ctx.clearRect(0, 0, w, h);
+      const scale = ((currentMount === 'keychain' || currentMount === 'pendant') ? 2.55 : 3.2) * zoom;
+      const sway = Math.sin(t * 1.65) * ((currentMount === 'keychain' || currentMount === 'pendant') ? 0.05 : 0.015);
+      const cx = w * 0.5, cy = h * 0.5 + (currentMount === 'keychain' ? 54 * zoom : (currentMount === 'pendant' ? 36 * zoom : 0));
+
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(sway + (currentOrient === 'landscape' ? -Math.PI / 2 : 0)); ctx.translate(-cx, -cy);
+      const cosY = Math.cos(rotY), cosX = Math.cos(rotX), frontVisible = cosY >= 0;
+
+      if (currentMount === 'keychain') {
+        const lugP = proj(0, 25, -0.5, rotY, rotX, scale, cx, cy);
+        const oP = proj(0, 31, -0.5, rotY, rotX, scale, cx, cy);
+        const sP = proj(0, 40.5, -0.5, rotY, rotX, scale, cx, cy);
+        const cTop = proj(0, 61, -0.5, rotY, rotX, scale, cx, cy);
+        const lw = 13.6 * scale * Math.max(0.4, Math.abs(cosY));
+        ctx.fillStyle = '#8b95a5'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(lugP.sx - lw / 2, lugP.sy - 3.5 * scale, lw, 7 * scale, 3); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#9aa5b6'; ctx.lineWidth = 2.5 * zoom; ctx.beginPath(); ctx.ellipse(oP.sx, oP.sy, 2.7 * scale, 3.5 * scale, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#b4bfd0'; ctx.lineWidth = 3.0 * zoom; ctx.beginPath(); ctx.ellipse(sP.sx, sP.sy, 8 * scale * Math.max(0.35, Math.abs(cosY)), 8 * scale, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#c4cedd'; ctx.lineWidth = 5.2 * zoom; ctx.beginPath(); ctx.ellipse(cTop.sx, cTop.sy, 8.4 * scale * Math.max(0.4, Math.abs(cosY)), 14 * scale, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5.8 * zoom; ctx.lineCap = 'round';
+        const gx = cTop.sx + 8.4 * scale * Math.max(0.4, Math.abs(cosY));
+        ctx.beginPath(); ctx.moveTo(gx, cTop.sy - 5.2 * scale); ctx.lineTo(gx, cTop.sy + 5.2 * scale); ctx.stroke();
+      } else if (currentMount === 'strap') {
+        ctx.fillStyle = finish.strap; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.2;
+        const sw = 15 * scale * Math.max(0.45, Math.abs(cosY));
+        for (const s of [-1, 1]) {
+          const p = proj(0, s * 36, -6, rotY, rotX, scale, cx, cy);
+          ctx.beginPath(); ctx.roundRect(p.sx - sw / 2, p.sy - 14 * scale, sw, 28 * scale, 5); ctx.fill(); ctx.stroke();
+        }
+      } else if (currentMount === 'pendant') {
+        for (let i = 1; i <= 9; i++) for (const side of [-1, 1]) {
+          const p = proj(side * (2.6 + i * 2.5), 29 + i * 5.6, -0.5, rotY, rotX, scale, cx, cy), r = 2.8 * scale;
+          const g = ctx.createRadialGradient(p.sx - r * 0.35, p.sy - r * 0.35, r * 0.1, p.sx, p.sy, r);
+          g.addColorStop(0, '#fff'); g.addColorStop(0.55, '#dbe7f3'); g.addColorStop(1, '#8ea4bc');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.sx, p.sy, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      const bw = (finish.ceramic ? 23.94 : 22.54) * scale, bh = (finish.ceramic ? 47.74 : 46.57) * scale;
+      const sxF = Math.max(0.18, Math.abs(cosY)), syF = Math.max(0.35, Math.abs(cosX)), dz = 10.95 * scale;
+      for (let i = 0; i <= 14; i++) {
+        const u = i / 14 - 0.5, z = frontVisible ? u * dz : -u * dz;
+        const ox = -Math.sin(rotY) * z * 0.88, oy = Math.sin(rotX) * z * 0.65;
+        const swell = 1 - Math.pow(Math.abs(u) * 2, 2.4) * 0.08;
+        const rw = bw * sxF * swell, rh = bh * syF * swell;
+        ctx.fillStyle = i === 14 ? finish.body : finish.side;
+        ctx.beginPath(); ctx.roundRect(cx + ox - rw / 2, cy + oy - rh / 2, rw, rh, Math.min(rw, rh) / 2); ctx.fill();
+      }
+      const faceZ = (frontVisible ? 0.5 : -0.5) * dz;
+      const fx = cx - Math.sin(rotY) * faceZ * 0.88, fy = cy + Math.sin(rotX) * faceZ * 0.65;
+      const fw = bw * sxF, fh = bh * syF;
+      ctx.strokeStyle = finish.rim; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(fx - fw / 2, fy - fh / 2, fw, fh, Math.min(fw, fh) / 2); ctx.stroke();
+
+      if (frontVisible) {
+        const bzW = 20.52 * scale * sxF, bzH = 44.52 * scale * syF;
+        ctx.fillStyle = '#030406'; ctx.beginPath(); ctx.roundRect(fx - bzW / 2, fy - bzH / 2, bzW, bzH, Math.min(bzW, bzH) / 2); ctx.fill();
+        const scW = 16.50 * scale * sxF, scH = 40.48 * scale * syF;
+        ctx.save(); ctx.beginPath(); ctx.roundRect(fx - scW / 2, fy - scH / 2, scW, scH, Math.min(scW, scH) / 2); ctx.clip();
+        ctx.drawImage(faceCanvas, fx - scW / 2, fy - scH / 2, scW, scH);
+        const g = ctx.createLinearGradient(fx - bzW / 2, fy - bzH / 2, fx + bzW / 2, fy + bzH / 3);
+        g.addColorStop(0, 'rgba(255,255,255,0.22)'); g.addColorStop(0.28, 'rgba(255,255,255,0.03)');
+        g.addColorStop(0.65, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(147,197,253,0.10)');
+        ctx.fillStyle = g; ctx.fillRect(fx - bzW / 2, fy - bzH / 2, bzW, bzH);
+        ctx.restore();
+      } else {
+        const ppgR = 6.0 * scale;
+        ctx.fillStyle = '#101218'; ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(fx, fy - 0.5 * scale, ppgR * sxF, ppgR * syF, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(fx, fy - 2.3 * scale * syF, 1.1 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(fx, fy + 1.3 * scale * syF, 0.9 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dcb85e';
+        for (const px of [-1.45, 1.45]) { ctx.beginPath(); ctx.arc(fx + px * scale * sxF, fy + 11.2 * scale * syF, 0.85 * scale, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.restore();
+    }
+  };
+  threeReady = true;
+}
+
+function init3DViewer(container) {
+  const probe = document.createElement('canvas');
+  if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) {
+    initSoftware3DViewer(container);
+    return;
+  }
+  try {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth || 400, container.clientHeight || 340);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.28;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x161d2b);
+    const addPanel = (w, h, pos, rot, color) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+      m.position.set(...pos); m.rotation.set(...rot); envScene.add(m);
+    };
+    addPanel(46, 30, [24, 24, 26], [-0.5, -0.7, 0], 0xffffff);
+    addPanel(38, 22, [-28, 12, 18], [0, 0.9, 0], 0x93c5fd);
+    addPanel(36, 18, [0, -24, 18], [0.9, 0, 0], 0xf9a8d4);
+    addPanel(32, 34, [0, 28, -22], [1.1, 0, 0], 0xf1f5f9);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    pmrem.dispose();
+
+    const camera = new THREE.PerspectiveCamera(34, (container.clientWidth || 400) / (container.clientHeight || 340), 0.5, 600);
+    camera.position.set(0, 2, 178);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85); keyLight.position.set(42, 65, 68); scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.35); rimLight.position.set(-55, 22, -45); scene.add(rimLight);
+    const warmLight = new THREE.PointLight(0xfda4af, 0.85, 200); warmLight.position.set(30, -35, 42); scene.add(warmLight);
+
+    function stadiumPoints(w, h, segs = 32) {
+      const r = w / 2, halfL = Math.max(0, (h - w) / 2), pts = [];
+      for (let i = 0; i <= segs; i++) { const a = (i / segs) * Math.PI; pts.push([Math.cos(a) * r, halfL + Math.sin(a) * r]); }
+      for (let i = 0; i <= segs; i++) { const a = Math.PI + (i / segs) * Math.PI; pts.push([Math.cos(a) * r, -halfL + Math.sin(a) * r]); }
+      return pts;
+    }
+    function makeStadiumShape(w, h, segs = 32) {
+      const sh = new THREE.Shape();
+      stadiumPoints(w, h, segs).forEach((p, i) => i === 0 ? sh.moveTo(p[0], p[1]) : sh.lineTo(p[0], p[1]));
+      sh.closePath(); return sh;
+    }
+    function makeLoftedStadium(rings, segs = 32) {
+      const ringPts = rings.map(r => stadiumPoints(r.w, r.h, segs));
+      const n = ringPts[0].length, pos = [], idx = [];
+      for (let ri = 0; ri < rings.length; ri++) for (let i = 0; i < n; i++) pos.push(ringPts[ri][i][0], ringPts[ri][i][1], rings[ri].z);
+      for (let ri = 0; ri < rings.length - 1; ri++) for (let i = 0; i < n; i++) {
+        const iN = (i + 1) % n, a = ri * n + i, b = ri * n + iN, c = (ri + 1) * n + iN, d = (ri + 1) * n + i;
+        idx.push(a, b, c, a, c, d);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+    }
+
+    const rootPivot = new THREE.Group(); scene.add(rootPivot);
+    const bandGroup = new THREE.Group(); rootPivot.add(bandGroup);
+
+    const FINISHES = {
+      black:   { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, color:0x323846, metalness:0.86, roughness:0.25, clearcoat:0.28, strap:0x1b1f27 },
+      silver:  { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, color:0xd4dae2, metalness:0.88, roughness:0.24, clearcoat:0.24, strap:0xdce1e8 },
+      rose:    { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, color:0xe2bab7, metalness:0.82, roughness:0.26, clearcoat:0.24, strap:0xd8b2b0 },
+      gold:    { label:'46.57×22.54×10.95mm (Al)',  ceramic:false, color:0xdec38e, metalness:0.88, roughness:0.22, clearcoat:0.28, strap:0xc8b288 },
+      ceramic: { label:'47.74×23.94×10.95mm (Cer)', ceramic:true,  color:0xf3f2ee, metalness:0.06, roughness:0.08, clearcoat:1.0,  strap:0xebeae6 }
+    };
+
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x323846, metalness: 0.86, roughness: 0.25, clearcoat: 0.28 });
+    const backShellMat = new THREE.MeshPhysicalMaterial({ color: 0x121318, metalness: 0.12, roughness: 0.22, clearcoat: 0.65 });
+    const bezelMat = new THREE.MeshPhysicalMaterial({ color: 0x050507, metalness: 0.05, roughness: 0.12, clearcoat: 0.8 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.03, clearcoat: 1.0, clearcoatRoughness: 0.02, reflectivity: 1.0 });
+    const goldPinMat = new THREE.MeshStandardMaterial({ color: 0xdcb85e, metalness: 0.95, roughness: 0.20 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x1b1f27, metalness: 0.0, roughness: 0.58 });
+    const metalHwMat = new THREE.MeshStandardMaterial({ color: 0x9aa3b2, metalness: 0.92, roughness: 0.22 });
+    const pearlMat = new THREE.MeshPhysicalMaterial({ color: 0xdde8f2, metalness: 0.16, roughness: 0.10, clearcoat: 1.0, iridescence: 0.72, iridescenceIOR: 1.35 });
+
+    const screenTex = new THREE.CanvasTexture(faceCanvas);
+    screenTex.colorSpace = THREE.SRGBColorSpace;
+    screenTex.minFilter = THREE.LinearFilter; screenTex.magFilter = THREE.LinearFilter;
+
+    const capsuleGroup = new THREE.Group(); bandGroup.add(capsuleGroup);
+    function buildCapsule(isCeramic) {
+      while (capsuleGroup.children.length) capsuleGroup.remove(capsuleGroup.children[0]);
+      const W = isCeramic ? 23.94 : 22.54, H = isCeramic ? 47.74 : 46.57;
+      capsuleGroup.add(new THREE.Mesh(makeLoftedStadium([
+        { w: W - 2.9, h: H - 2.9, z: -4.25 }, { w: W - 1.1, h: H - 1.1, z: -2.8 },
+        { w: W, h: H, z: -0.5 }, { w: W, h: H, z: 1.8 }, { w: W - 0.5, h: H - 0.5, z: 3.6 },
+        { w: W - 1.5, h: H - 1.5, z: 4.72 }, { w: 20.4, h: 44.4, z: 4.75 }
+      ], 32), frameMat));
+      capsuleGroup.add(new THREE.Mesh(makeLoftedStadium([
+        { w: W - 4.4, h: H - 4.4, z: -5.475 }, { w: W - 3.6, h: H - 3.6, z: -5.05 }, { w: W - 2.9, h: H - 2.9, z: -4.25 }
+      ], 28), backShellMat));
+      const backCap = new THREE.Mesh(new THREE.ShapeGeometry(makeStadiumShape(W - 4.4, H - 4.4, 28)), backShellMat);
+      backCap.rotation.y = Math.PI; backCap.position.z = -5.475; capsuleGroup.add(backCap);
+
+      const bezelMesh = new THREE.Mesh(new THREE.ShapeGeometry(makeStadiumShape(20.52, 44.52, 32)), bezelMat);
+      bezelMesh.position.z = 5.18; capsuleGroup.add(bezelMesh);
+
+      const screenGeo = new THREE.ShapeGeometry(makeStadiumShape(16.50, 40.48, 36));
+      const posAttr = screenGeo.attributes.position, uvs = new Float32Array(posAttr.count * 2);
+      for (let i = 0; i < posAttr.count; i++) {
+        uvs[i * 2] = (posAttr.getX(i) + 8.25) / 16.50; uvs[i * 2 + 1] = (posAttr.getY(i) + 20.24) / 40.48;
+      }
+      screenGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      const screenMesh = new THREE.Mesh(screenGeo, new THREE.MeshBasicMaterial({ map: screenTex }));
+      screenMesh.position.z = 5.28; capsuleGroup.add(screenMesh);
+
+      capsuleGroup.add(new THREE.Mesh(makeLoftedStadium([
+        { w: 20.52, h: 44.52, z: 4.72 }, { w: 19.7, h: 43.7, z: 5.18 }, { w: 18.2, h: 42.2, z: 5.42 }, { w: 16.4, h: 40.4, z: 5.475 }
+      ], 32), glassMat));
+      const glassTop = new THREE.Mesh(new THREE.ShapeGeometry(makeStadiumShape(16.4, 40.4, 32)), glassMat);
+      glassTop.position.z = 5.475; capsuleGroup.add(glassTop);
+
+      const ppgGeo = new THREE.CylinderGeometry(5.1, 6.2, 1.75, 32); ppgGeo.rotateX(Math.PI / 2);
+      const ppgMesh = new THREE.Mesh(ppgGeo, backShellMat); ppgMesh.position.set(0, 0.5, -6.35); capsuleGroup.add(ppgMesh);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.6, 0.25), new THREE.MeshPhysicalMaterial({ color: 0x050b08, roughness: 0.05, clearcoat: 1.0 }));
+      lens.position.set(0, 0.5, -7.24); capsuleGroup.add(lens);
+      const ledG = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+      ledG.rotation.y = Math.PI; ledG.position.set(0, 2.3, -7.38); capsuleGroup.add(ledG);
+      const ledR = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      ledR.rotation.y = Math.PI; ledR.position.set(0, -1.2, -7.38); capsuleGroup.add(ledR);
+
+      const pinGeo = new THREE.CylinderGeometry(0.70, 0.70, 0.3, 20); pinGeo.rotateX(Math.PI / 2);
+      for (const px of [-1.45, 1.45]) { const pin = new THREE.Mesh(pinGeo, goldPinMat); pin.position.set(px, -11.2, -5.52); capsuleGroup.add(pin); }
+      const qrGeo = new THREE.BoxGeometry(7.6, 2.3, 0.45), qrMat = new THREE.MeshStandardMaterial({ color: 0x262a34, metalness: 0.45, roughness: 0.4 });
+      for (const py of [17.8, -17.8]) { const btn = new THREE.Mesh(qrGeo, qrMat); btn.position.set(0, py, -5.32); capsuleGroup.add(btn); }
+    }
+    buildCapsule(false);
+
+    const mountGroup = new THREE.Group(); bandGroup.add(mountGroup);
+    const keychainGroup = new THREE.Group();
+    {
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(13.6, 6.8, 5.4), metalHwMat); lug.position.set(0, 24.6, -0.4); keychainGroup.add(lug);
+      const oRing = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.8, 14, 32), metalHwMat); oRing.position.set(0, 30.2, -0.4); oRing.rotation.y = Math.PI / 2; keychainGroup.add(oRing);
+      const splitRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 1.0, 14, 40), metalHwMat); splitRing.position.set(0, 39.8, -0.4); keychainGroup.add(splitRing);
+      const cCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-7.6, 46.5, -0.4), new THREE.Vector3(-9.2, 56.5, -0.4), new THREE.Vector3(-6.2, 68.5, -0.4),
+        new THREE.Vector3(0, 72.5, -0.4), new THREE.Vector3(7.4, 67.5, -0.4), new THREE.Vector3(8.4, 57.0, -0.4),
+        new THREE.Vector3(6.4, 47.0, -0.4), new THREE.Vector3(0, 44.8, -0.4), new THREE.Vector3(-7.6, 46.5, -0.4)
+      ], true);
+      keychainGroup.add(new THREE.Mesh(new THREE.TubeGeometry(cCurve, 64, 1.95, 14, true), metalHwMat));
+      const gate = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 11.5, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.72, roughness: 0.24 }));
+      gate.position.set(8.2, 57.5, -0.4); gate.rotation.z = 0.08; keychainGroup.add(gate);
+    }
+    mountGroup.add(keychainGroup);
+
+    const strapGroup = new THREE.Group();
+    {
+      const makeHalfStrap = (sign) => {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, sign * 22.0, -0.8), new THREE.Vector3(0, sign * 30.0, -4.5), new THREE.Vector3(0, sign * 35.5, -15.5),
+          new THREE.Vector3(0, sign * 31.0, -31.0), new THREE.Vector3(0, sign * 17.0, -44.0), new THREE.Vector3(0, sign * 1.5, -47.5)
+        ]);
+        const pos = [], idx = [], samples = 28, halfT = 1.25;
+        for (let i = 0; i <= samples; i++) {
+          const u = i / samples, p = curve.getPoint(u), tan = curve.getTangent(u).normalize();
+          const right = new THREE.Vector3(1, 0, 0), norm = new THREE.Vector3().crossVectors(tan, right).normalize();
+          const halfW = u < 0.25 ? (9.4 - (u / 0.25) * 1.9) : 7.5;
+          const c0 = p.clone().addScaledVector(right, -halfW).addScaledVector(norm, halfT);
+          const c1 = p.clone().addScaledVector(right, halfW).addScaledVector(norm, halfT);
+          const c2 = p.clone().addScaledVector(right, halfW).addScaledVector(norm, -halfT);
+          const c3 = p.clone().addScaledVector(right, -halfW).addScaledVector(norm, -halfT);
+          pos.push(c0.x,c0.y,c0.z, c1.x,c1.y,c1.z, c2.x,c2.y,c2.z, c3.x,c3.y,c3.z);
+        }
+        for (let i = 0; i < samples; i++) { const a = i * 4, b = (i + 1) * 4; for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; idx.push(a+k, b+k, b+k2, a+k, b+k2, a+k2); } }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+        return new THREE.Mesh(geo, strapMat);
+      };
+      strapGroup.add(makeHalfStrap(1), makeHalfStrap(-1));
+      const pinHead = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.0, 1.4, 24), metalHwMat);
+      pinHead.rotation.x = Math.PI / 2; pinHead.position.set(0, 0, -49.2); strapGroup.add(pinHead);
+    }
+    strapGroup.visible = false; mountGroup.add(strapGroup);
+
+    const pendantGroup = new THREE.Group();
+    {
+      for (const s of [1, -1]) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(13.2, 6.2, 4.8), metalHwMat); cap.position.set(0, s * 24.5, -0.4); pendantGroup.add(cap);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.6, 12, 24), metalHwMat); ring.position.set(0, s * 29.8, -0.4); pendantGroup.add(ring);
+      }
+      const pearlGeo = new THREE.SphereGeometry(2.9, 18, 16), inst = new THREE.InstancedMesh(pearlGeo, pearlMat, 26), dummy = new THREE.Object3D();
+      for (let i = 0; i < 26; i++) {
+        const side = i < 13 ? -1 : 1, k = (i % 13) + 1;
+        dummy.position.set(side * (2.5 + k * 2.55 + Math.sin(k * 0.22) * 2.2), 31.5 + k * 5.6, -0.4 - Math.sin(k * 0.15) * 3.0);
+        dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+      }
+      pendantGroup.add(inst);
+      const dropPearl = new THREE.Mesh(pearlGeo, pearlMat); dropPearl.position.set(0, -35.8, -0.4); pendantGroup.add(dropPearl);
+    }
+    pendantGroup.visible = false; mountGroup.add(pendantGroup);
+
+    let rotY = -0.36, rotX = 0.12, targetRotY = -0.36, targetRotX = 0.12, zoomZ = 178, targetZoomZ = 178;
+    let dragging = false, lastX = 0, lastY = 0, imuLinked = true, currentMount = 'keychain', currentOrient = 'portrait';
+
+    container.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; container.setPointerCapture(e.pointerId); });
+    container.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      targetRotY += (e.clientX - lastX) * 0.011; targetRotX = clamp(targetRotX + (e.clientY - lastY) * 0.011, -1.25, 1.25);
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    container.addEventListener('pointerup', () => { dragging = false; });
+    container.addEventListener('pointercancel', () => { dragging = false; });
+    container.addEventListener('wheel', (e) => { e.preventDefault(); targetZoomZ = clamp(targetZoomZ + e.deltaY * 0.08, 66, 220); }, { passive: false });
+
+    const resize3D = () => {
+      const w = container.clientWidth, h = container.clientHeight;
+      if (w > 0 && h > 0) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+    };
+    window.addEventListener('resize', resize3D);
+
+    threeState = {
+      setMount(m) {
+        currentMount = m;
+        keychainGroup.visible = (m === 'keychain'); strapGroup.visible = (m === 'strap'); pendantGroup.visible = (m === 'pendant');
+        bandGroup.position.y = (m === 'keychain') ? -24 : (m === 'pendant' ? -18 : 0);
+        targetZoomZ = (m === 'keychain') ? 178 : (m === 'pendant' ? 185 : (m === 'strap' ? 132 : 100));
+        zoomZ = targetZoomZ;
+      },
+      setFinish(key) {
+        const f = FINISHES[key] || FINISHES.black;
+        frameMat.color.setHex(f.color); frameMat.metalness = f.metalness; frameMat.roughness = f.roughness; frameMat.clearcoat = f.clearcoat;
+        strapMat.color.setHex(f.strap); buildCapsule(f.ceramic); return f.label;
+      },
+      setCam(preset) {
+        if (preset === 'front') { targetRotY = 0; targetRotX = 0; }
+        else if (preset === 'angle') { targetRotY = -0.36; targetRotX = 0.12; }
+        else if (preset === 'back') { targetRotY = Math.PI - 0.25; targetRotX = 0.08; }
+      },
+      setOrient(o) { currentOrient = o; },
+      setImuLinked(v) { imuLinked = v; },
+      resize: resize3D,
+      render(bot, t) {
+        screenTex.needsUpdate = true;
+        rotY += (targetRotY - rotY) * 0.14; rotX += (targetRotX - rotX) * 0.14; zoomZ += (targetZoomZ - zoomZ) * 0.12;
+        camera.position.z = zoomZ;
+        const swayAmp = (currentMount === 'keychain' || currentMount === 'pendant') ? 0.055 : 0.015;
+        const walkExtra = bot.mode === 'walking' ? Math.sin(t * Math.PI * 1.8) * 0.12 : (bot.mode === 'running' ? Math.sin(t * Math.PI * 3.0) * 0.2 : 0);
+        const shakeZ = bot.screenShake * Math.sin(t * 48) * 0.22 + bot.haptics.currentAmp * (Math.random() - 0.5) * 0.04;
+        rootPivot.rotation.set(rotX, rotY, Math.sin(t * 1.65) * swayAmp + walkExtra + shakeZ);
+        bandGroup.rotation.z += ((currentOrient === 'landscape' ? Math.PI / 2 : 0) - bandGroup.rotation.z) * 0.14;
+        if (imuLinked && dragging) {
+          bot.imuRoll = clamp((rotY * 180 / Math.PI) * 0.9, -70, 70);
+          bot.imuPitch = clamp((rotX * 180 / Math.PI) * 0.9, -70, 70);
+          document.getElementById('rollSlider').value = Math.round(bot.imuRoll); document.getElementById('rollVal').textContent = Math.round(bot.imuRoll) + '°';
+          document.getElementById('pitchSlider').value = Math.round(bot.imuPitch); document.getElementById('pitchVal').textContent = Math.round(bot.imuPitch) + '°';
+        }
+        renderer.render(scene, camera);
+      }
+    };
+    threeState.setMount('keychain');
+    threeReady = true;
+  } catch (err) {
+    initSoftware3DViewer(container);
+  }
+}
+
+/* ============================================================================
+ * 7. UI WIRING & TELEMETRY
+ * ============================================================================ */
+const haptics = new LraHapticEngine();
+const bot = new ALifeCompanion(haptics);
+let currentSkin = 'grokbot';
+let currentOrient = 'portrait';
+
+const face2dCanvas = document.getElementById('face2dCanvas');
+const ctx2d = face2dCanvas.getContext('2d');
+const padCtx = document.getElementById('padCanvas').getContext('2d');
+const hCtx = document.getElementById('hapticCanvas').getContext('2d');
+
+// Build 00..24 GrokBot expression selector strip
+const gbExprStrip = document.getElementById('gbExprStrip');
+for (let i = 0; i < 25; i++) {
+  const b = document.createElement('button');
+  b.className = 'expr-num'; b.dataset.expr = String(i);
+  b.textContent = String(i).padStart(2, '0');
+  b.title = `GrokBot Expression #${i}`;
+  gbExprStrip.appendChild(b);
+}
+gbExprStrip.addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  const idx = Number(btn.dataset.expr);
+  // Switch to grokbot skin automatically so the user sees the 25-ring morph immediately!
+  if (currentSkin !== 'grokbot') selectSkin('grokbot');
+  bot.gbPinnedExpr = idx; bot.gbState = null; bot.selectGrokExpr(idx);
+  bot.actionLog = `GrokBot 表情リング E${String(idx).padStart(2,'0')} へ 120Hz バネ補間！`;
+  haptics.playTick(`Grok E${idx}`);
+  syncGrokBadges();
+});
+
+function syncGrokBadges() {
+  document.getElementById('gbExprBadge').textContent =
+    bot.gbPinnedExpr !== null ? `E${String(bot.gbPinnedExpr).padStart(2,'0')} (PINNED)`
+    : (bot.gbState ? `E${String(bot.gbCurExpr).padStart(2,'0')} (${bot.gbState.toUpperCase()})` : `E${String(bot.gbCurExpr).padStart(2,'0')} (AUTO)`);
+  gbExprStrip.querySelectorAll('.expr-num').forEach(b => b.classList.toggle('active', Number(b.dataset.expr) === bot.gbCurExpr));
+}
+
+function selectSkin(key) {
+  currentSkin = key;
+  document.querySelectorAll('#skinGrid .skin-chip').forEach(b => b.classList.toggle('active', b.dataset.skin === key));
+  const dot = document.getElementById('brandDot');
+  dot.style.background = SKINS[key].dotHex; dot.style.boxShadow = `0 0 10px ${SKINS[key].dotHex}`;
+  bot.actionLog = `目デザインを「${SKINS[key].name}」へ切替！`;
+  haptics.playTick(SKINS[key].name);
+}
+
+document.getElementById('skinGrid').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (btn) selectSkin(btn.dataset.skin);
+});
+
+document.getElementById('hueSlider').addEventListener('input', (e) => {
+  lookHueShift = Number(e.target.value);
+  document.getElementById('hueVal').textContent = `${lookHueShift}°`;
+});
+document.getElementById('scaleSlider').addEventListener('input', (e) => {
+  lookEyeScale = Number(e.target.value) / 100;
+  document.getElementById('scaleVal').textContent = `${lookEyeScale.toFixed(2)}×`;
+});
+document.getElementById('bodyOrbBtn').addEventListener('click', (e) => {
+  showGrokBodyOrb = !showGrokBodyOrb;
+  e.target.classList.toggle('active', showGrokBodyOrb);
+  e.target.textContent = `GrokBot ボディ球: ${showGrokBodyOrb ? 'ON' : 'OFF'}`;
+  if (showGrokBodyOrb && currentSkin !== 'grokbot') selectSkin('grokbot');
+});
+document.getElementById('sphereProjBtn').addEventListener('click', (e) => {
+  useSphereProjection = !useSphereProjection;
+  e.target.classList.toggle('active', useSphereProjection);
+  e.target.textContent = `球面投影: ${useSphereProjection ? 'ON' : 'OFF'}`;
+});
+document.getElementById('resetLookBtn').addEventListener('click', () => {
+  lookHueShift = 0; lookEyeScale = 1.0;
+  document.getElementById('hueSlider').value = 0; document.getElementById('hueVal').textContent = '0°';
+  document.getElementById('scaleSlider').value = 100; document.getElementById('scaleVal').textContent = '1.00×';
+});
+
+function update2DCanvasSize() {
+  if (currentOrient === 'portrait') {
+    face2dCanvas.width = 120; face2dCanvas.height = 294;
+    face2dCanvas.style.width = '120px'; face2dCanvas.style.height = '294px';
+  } else {
+    face2dCanvas.width = 290; face2dCanvas.height = 118;
+    face2dCanvas.style.width = '290px'; face2dCanvas.style.height = '118px';
+  }
+}
+
+// 2D direct touch
+let pointerDown = false, pointerStart = null, pointerMoved = 0, holdTimer = null, isHoldingWarm = false;
+const getNorm = (e) => { const r = face2dCanvas.getBoundingClientRect(); return { nx: ((e.clientX - r.left) / r.width) * 2 - 1, ny: ((e.clientY - r.top) / r.height) * 2 - 1 }; };
+face2dCanvas.addEventListener('pointerdown', (e) => {
+  pointerDown = true; pointerMoved = 0; pointerStart = getNorm(e); face2dCanvas.setPointerCapture(e.pointerId);
+  if (pointerStart.ny > 0.35) {
+    holdTimer = setTimeout(() => { if (pointerDown) { isHoldingWarm = true; bot.onWarmHold(true); document.getElementById('touchFeedbackBadge').textContent = '温め長押し中 (60BPM)'; } }, 320);
+  }
+});
+face2dCanvas.addEventListener('pointermove', (e) => {
+  if (!pointerDown) return;
+  const p = getNorm(e); pointerMoved += Math.hypot(p.nx - pointerStart.nx, p.ny - pointerStart.ny);
+  if (pointerMoved > 0.16 && p.ny < 0.25 && !isHoldingWarm) {
+    clearTimeout(holdTimer); bot.onPet(p.nx, p.ny); document.getElementById('touchFeedbackBadge').textContent = 'なでなで中 (ゴロゴロ)';
+    pointerStart = p; pointerMoved = 0;
+  }
+});
+const endTouch2D = (e) => {
+  if (!pointerDown) return;
+  clearTimeout(holdTimer);
+  if (isHoldingWarm) { isHoldingWarm = false; bot.onWarmHold(false); document.getElementById('touchFeedbackBadge').textContent = 'タッチ待機中'; }
+  else if (pointerMoved < 0.15) { bot.onPoke(getNorm(e).nx, getNorm(e).ny); document.getElementById('touchFeedbackBadge').textContent = `ツンツン (${bot.pokeBurst}連)`; }
+  else document.getElementById('touchFeedbackBadge').textContent = 'なで完了♡';
+  pointerDown = false;
+};
+face2dCanvas.addEventListener('pointerup', endTouch2D);
+face2dCanvas.addEventListener('pointercancel', endTouch2D);
+
+function bindSeg(id, cb) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', (e) => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    el.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active'); cb(btn);
+  });
+}
+bindSeg('viewSeg', (btn) => {
+  const v = btn.dataset.view, g = document.getElementById('stageGrid');
+  g.classList.remove('mode-3d', 'mode-2d');
+  if (v === '3d') g.classList.add('mode-3d'); if (v === '2d') g.classList.add('mode-2d');
+  if (threeReady) setTimeout(() => threeState.resize(), 30);
+});
+bindSeg('orientSeg', (btn) => {
+  currentOrient = btn.dataset.orient; update2DCanvasSize();
+  if (threeReady) threeState.setOrient(currentOrient);
+});
+bindSeg('mountSeg', (btn) => { if (threeReady) threeState.setMount(btn.dataset.mount); });
+bindSeg('camSeg', (btn) => { if (threeReady) threeState.setCam(btn.dataset.cam); });
+
+document.getElementById('colorDots').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  document.querySelectorAll('#colorDots .cdot').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (threeReady) document.getElementById('dimBadge').textContent = threeState.setFinish(btn.dataset.finish);
+});
+
+let imuLinkOn = true;
+document.getElementById('imuLinkBtn').addEventListener('click', (e) => {
+  imuLinkOn = !imuLinkOn; e.target.classList.toggle('active', imuLinkOn);
+  e.target.textContent = `3D傾き→IMU: ${imuLinkOn ? 'ON' : 'OFF'}`;
+  if (threeReady) threeState.setImuLinked(imuLinkOn);
+});
+
+document.getElementById('grokBtns').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  bot.triggerGrokAction(btn.dataset.gb);
+  syncGrokBadges();
+});
+document.getElementById('scenarioBtns').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  bot.triggerScenario(btn.dataset.act);
+  document.querySelectorAll('#moodBtns button').forEach(b => b.classList.toggle('active', b.dataset.mood === 'auto'));
+  document.getElementById('moodBadge').textContent = 'AUTO';
+});
+document.getElementById('moodBtns').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  document.querySelectorAll('#moodBtns button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  bot.forcedMood = btn.dataset.mood; bot.gbState = null; bot.gbPinnedExpr = null;
+  document.getElementById('moodBadge').textContent = btn.dataset.mood.toUpperCase();
+  if (btn.dataset.mood !== 'auto') { bot.actionLog = `表情「${btn.textContent}」を手動プレビュー`; haptics.playTick(btn.textContent); }
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  bot.reset();
+  document.getElementById('rollSlider').value = 0; document.getElementById('rollVal').textContent = '0°';
+  document.getElementById('pitchSlider').value = 0; document.getElementById('pitchVal').textContent = '0°';
+  bot.imuRoll = 0; bot.imuPitch = 0;
+  document.querySelectorAll('#moodBtns button').forEach(b => b.classList.toggle('active', b.dataset.mood === 'auto'));
+  document.getElementById('moodBadge').textContent = 'AUTO';
+});
+document.getElementById('rollSlider').addEventListener('input', (e) => { bot.imuRoll = Number(e.target.value); document.getElementById('rollVal').textContent = `${bot.imuRoll}°`; });
+document.getElementById('pitchSlider').addEventListener('input', (e) => { bot.imuPitch = Number(e.target.value); document.getElementById('pitchVal').textContent = `${bot.imuPitch}°`; });
+
+[['trCheer','trCheerV','cheerful'],['trEnerg','trEnergV','energetic'],['trShy','trShyV','shy'],['trAff','trAffV','affectionate']].forEach(([id, vid, k]) => {
+  document.getElementById(id).addEventListener('input', (e) => { const v = Number(e.target.value) / 100; bot.traits[k] = v; document.getElementById(vid).textContent = v.toFixed(2); });
+});
+
+function drawPadPlot() {
+  const c = padCtx, W = 104, H = 104;
+  c.clearRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(148,163,184,0.22)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(W / 2, 6); c.lineTo(W / 2, H - 6); c.moveTo(6, H / 2); c.lineTo(W - 6, H / 2); c.stroke();
+  c.font = '9px ui-monospace, monospace'; c.fillStyle = '#64748b';
+  c.fillText('+A', W / 2 + 3, 13); c.fillText('-A', W / 2 + 3, H - 4); c.fillText('+P', W - 16, H / 2 - 3); c.fillText('-P', 3, H / 2 - 3);
+  const px = W / 2 + bot.pad.p * (W * 0.40), py = H / 2 - bot.pad.a * (H * 0.40);
+  c.fillStyle = 'rgba(56,189,248,0.22)'; c.beginPath(); c.arc(px, py, 10 + (bot.pad.d + 1) * 2.5, 0, Math.PI * 2); c.fill();
+  c.fillStyle = SKINS[currentSkin].dotHex; c.beginPath(); c.arc(px, py, 4.2, 0, Math.PI * 2); c.fill();
+}
+
+function drawHapticScope() {
+  const c = hCtx, W = 380, H = 48;
+  c.fillStyle = '#090c12'; c.fillRect(0, 0, W, H);
+  c.strokeStyle = 'rgba(148,163,184,0.14)'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
+  c.strokeStyle = SKINS[currentSkin].dotHex; c.lineWidth = 1.8; c.beginPath();
+  const hist = haptics.history;
+  for (let i = 0; i < hist.length; i++) {
+    const x = (i / (hist.length - 1)) * W, y = H / 2 - hist[i] * (H * 0.40) * (i % 2 === 0 ? 1 : -1);
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.stroke();
+}
+
+function updateMeters() {
+  const setM = (b, v, val) => { const p = Math.round(clamp(val, 0, 1) * 100); document.getElementById(b).style.width = p + '%'; document.getElementById(v).textContent = p + '%'; };
+  setM('mEnergy','vEnergy', bot.h.energy); setM('mSleep','vSleep', bot.h.sleepiness);
+  setM('mBored','vBored', Math.max(bot.h.boredom, bot.h.loneliness)); setM('mDizzy','vDizzy', bot.h.dizziness);
+  setM('mAff','vAff', bot.h.affection); setM('mHab','vHab', bot.hab);
+  const fmt = v => (v >= 0 ? '+' : '') + v.toFixed(2);
+  document.getElementById('padText').textContent = `P:${fmt(bot.pad.p)} A:${fmt(bot.pad.a)} D:${fmt(bot.pad.d)}`;
+  document.getElementById('chipState').textContent = `STATE: ${(bot.gbState || bot.mode).toUpperCase()} · ${bot.activeMood.toUpperCase()}`;
+  document.getElementById('chipImu').textContent = `IMU: X=${(bot.imuRoll/45).toFixed(2)}g Y=${(bot.imuPitch/45).toFixed(2)}g`;
+  document.getElementById('actionLog').textContent = bot.actionLog;
+  document.getElementById('habBadge').textContent = `馴化H: ${bot.hab.toFixed(2)}`;
+  document.getElementById('hapticName').textContent = haptics.label;
+  syncGrokBadges();
+  document.querySelectorAll('#scenarioBtns .action-btn').forEach(b => {
+    const a = b.dataset.act;
+    b.classList.toggle('on', (a==='walk'&&bot.mode==='walking')||(a==='run'&&bot.mode==='running')||(a==='charge'&&bot.mode==='charging')||(a==='peek'&&bot.mode==='peeking'));
+  });
+  document.querySelectorAll('#grokBtns .action-btn').forEach(b => {
+    const g = b.dataset.gb;
+    b.classList.toggle('on', g.startsWith('state:') && bot.gbState === g.slice(6));
+  });
+}
+
+let lastTs = performance.now(), fpsAcc = 0, fpsCount = 0;
+function tick(now) {
+  const dt = Math.min((now - lastTs) / 1000, 0.05); lastTs = now;
+  bot.update(dt);
+  renderFaceToCanvas(bot, currentSkin, currentOrient);
+
+  ctx2d.clearRect(0, 0, face2dCanvas.width, face2dCanvas.height);
+  if (currentOrient === 'portrait') {
+    ctx2d.drawImage(faceCanvas, 0, 0, face2dCanvas.width, face2dCanvas.height);
+  } else {
+    ctx2d.save(); ctx2d.translate(face2dCanvas.width / 2, face2dCanvas.height / 2); ctx2d.rotate(-Math.PI / 2);
+    ctx2d.drawImage(faceCanvas, -face2dCanvas.height / 2, -face2dCanvas.width / 2, face2dCanvas.height, face2dCanvas.width);
+    ctx2d.restore();
+  }
+  const shell = document.getElementById('band2dShell');
+  if (haptics.currentAmp > 0.05) { const j = haptics.currentAmp * 3.0; shell.style.transform = `translate(${(Math.random()-0.5)*j}px,${(Math.random()-0.5)*j}px)`; }
+  else shell.style.transform = 'none';
+
+  if (threeReady) threeState.render(bot, bot.t);
+  drawPadPlot(); drawHapticScope();
+
+  fpsAcc += dt; fpsCount++;
+  if (fpsAcc >= 0.35) {
+    document.getElementById('fpsBadge').textContent = `${Math.round(fpsCount / fpsAcc)} fps`;
+    updateMeters(); fpsAcc = 0; fpsCount = 0;
+  }
+  requestAnimationFrame(tick);
+}
+
+// Support optional ?skin=..., ?view=2d|3d, ?orient=landscape URL params for instant previewing/testing
+const urlParams = new URLSearchParams(location.search);
+const urlSkin = urlParams.get('skin');
+if (urlSkin && SKINS[urlSkin]) selectSkin(urlSkin);
+const urlView = urlParams.get('view');
+if (urlView === '2d' || urlView === '3d') {
+  document.getElementById('stageGrid').classList.add('mode-' + urlView);
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('active', b.dataset.view === urlView));
+}
+if (urlParams.get('orient') === 'landscape') {
+  currentOrient = 'landscape';
+  document.querySelectorAll('#orientSeg button').forEach(b => b.classList.toggle('active', b.dataset.orient === 'landscape'));
+}
+
+update2DCanvasSize();
+updateMeters();
+renderFaceToCanvas(bot, currentSkin, currentOrient);
+init3DViewer(document.getElementById('viewport3d'));
+if (threeReady) {
+  threeState.setOrient(currentOrient);
+  threeState.render(bot, 0);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
