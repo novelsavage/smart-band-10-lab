@@ -1,130 +1,106 @@
 <template>
   <div class="root">
-    <!-- DeskBot Status LED -->
+    <!-- ULTRA-SAFE FLAT LAYOUT (Zero CSS transitions, single setTimeout loop, TiltPet-proven!) -->
+
+    <!-- DeskBot LED Dot -->
     <div
       show="{{ showLed }}"
       class="abs"
       style="left: {{ ledX }}px; top: {{ ledY }}px; width: 10px; height: 10px; border-radius: 5px; background-color: {{ ledColor }};"
     ></div>
 
-    <!-- HYBRID ENGINE: position:absolute (2 ints rigX/rigY @25fps) + native 60fps transition on eye size/blink/smile! -->
+    <!-- Left Eye (Directly on .root, fixed border-radius) -->
     <div
-      class="face-box"
-      style="left: {{ rigX }}px; top: {{ rigY }}px; width: {{ boxW }}px; height: {{ boxH }}px;"
-    >
-          <!-- Left Eye Slot (Flex centered -> height transition blinks symmetrically to center!) -->
-          <div
-            show="{{ showBaseEyes }}"
-            class="eye-slot"
-            style="left: {{ sLx }}px; top: {{ sLy }}px; width: {{ sW }}px; height: {{ sH }}px;"
-          >
-            <div
-              class="eye-body"
-              style="width: {{ eLw }}px; height: {{ eLh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
-            ></div>
-          </div>
+      show="{{ showBaseEyes }}"
+      class="abs"
+      style="left: {{ eLx }}px; top: {{ eLy }}px; width: {{ eLw }}px; height: {{ eLh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
+    ></div>
 
-          <!-- Right Eye Slot -->
-          <div
-            show="{{ showBaseEyes }}"
-            class="eye-slot"
-            style="left: {{ sRx }}px; top: {{ sRy }}px; width: {{ sW }}px; height: {{ sH }}px;"
-          >
-            <div
-              class="eye-body"
-              style="width: {{ eRw }}px; height: {{ eRh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
-            ></div>
-          </div>
+    <!-- Right Eye -->
+    <div
+      show="{{ showBaseEyes }}"
+      class="abs"
+      style="left: {{ eRx }}px; top: {{ eRy }}px; width: {{ eRw }}px; height: {{ eRh }}px; border-radius: {{ eR }}px; background-color: {{ eyeColor }};"
+    ></div>
 
-          <!-- Catchlight Glints (DeskBot & Keychain only; hidden in minimalist RoboEye!) -->
-          <div
-            show="{{ showGlint }}"
-            class="abs"
-            style="left: {{ gLx }}px; top: {{ gLy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
-          ></div>
-          <div
-            show="{{ showGlint }}"
-            class="abs"
-            style="left: {{ gRx }}px; top: {{ gRy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
-          ></div>
+    <!-- Catchlight Glints (DeskBot & Keychain only) -->
+    <div
+      show="{{ showGlint }}"
+      class="abs"
+      style="left: {{ gLx }}px; top: {{ gLy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
+    ></div>
+    <div
+      show="{{ showGlint }}"
+      class="abs"
+      style="left: {{ gRx }}px; top: {{ gRy }}px; width: 10px; height: 10px; border-radius: 5px; background-color: #ffffff;"
+    ></div>
 
-          <!-- Happy Crescent Lower Masks (height transitions 0 -> full at 60fps for smooth smile!) -->
-          <div
-            show="{{ showBaseEyes }}"
-            class="bot-mask-slot"
-            style="left: {{ bLx }}px; top: {{ bLy }}px; width: {{ bW }}px; height: {{ bMaxH }}px;"
-          >
-            <div
-              class="bot-mask"
-              style="width: {{ bW }}px; height: {{ bH }}px; border-radius: {{ bR }}px;"
-            ></div>
-          </div>
-          <div
-            show="{{ showBaseEyes }}"
-            class="bot-mask-slot"
-            style="left: {{ bRx }}px; top: {{ bRy }}px; width: {{ bW }}px; height: {{ bMaxH }}px;"
-          >
-            <div
-              class="bot-mask"
-              style="width: {{ bW }}px; height: {{ bH }}px; border-radius: {{ bR }}px;"
-            ></div>
-          </div>
+    <!-- Happy Crescent Lower Black Masks (show toggle only!) -->
+    <div
+      show="{{ showHappy }}"
+      class="abs"
+      style="left: {{ bLx }}px; top: {{ bLy }}px; width: {{ bW }}px; height: {{ bH }}px; border-radius: 34px; background-color: #000000;"
+    ></div>
+    <div
+      show="{{ showHappy }}"
+      class="abs"
+      style="left: {{ bRx }}px; top: {{ bRy }}px; width: {{ bW }}px; height: {{ bH }}px; border-radius: 34px; background-color: #000000;"
+    ></div>
 
-          <!-- Diagonal Angry Masks (PNG, zero CSS rotate) -->
-          <image
-            show="{{ showAngry }}"
-            class="abs"
-            src="{{ diagLSrc }}"
-            style="left: {{ dLx }}px; top: {{ dLy }}px; width: {{ dSz }}px; height: {{ dSz }}px;"
-          ></image>
-          <image
-            show="{{ showAngry }}"
-            class="abs"
-            src="{{ diagRSrc }}"
-            style="left: {{ dRx }}px; top: {{ dRy }}px; width: {{ dSz }}px; height: {{ dSz }}px;"
-          ></image>
+    <!-- Diagonal Angry Masks -->
+    <image
+      show="{{ showAngry }}"
+      class="abs"
+      src="{{ diagLSrc }}"
+      style="left: {{ dLx }}px; top: {{ dLy }}px; width: 68px; height: 68px;"
+    ></image>
+    <image
+      show="{{ showAngry }}"
+      class="abs"
+      src="{{ diagRSrc }}"
+      style="left: {{ dRx }}px; top: {{ dRy }}px; width: 68px; height: 68px;"
+    ></image>
 
-          <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > <) -->
-          <image
-            show="{{ showSprites }}"
-            class="abs"
-            src="{{ spLSrc }}"
-            style="left: {{ spLx }}px; top: {{ spLy }}px; width: {{ spSz }}px; height: {{ spSz }}px;"
-          ></image>
-          <image
-            show="{{ showSprites }}"
-            class="abs"
-            src="{{ spRSrc }}"
-            style="left: {{ spRx }}px; top: {{ spRy }}px; width: {{ spSz }}px; height: {{ spSz }}px;"
-          ></image>
+    <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > <) -->
+    <image
+      show="{{ showSprites }}"
+      class="abs"
+      src="{{ spLSrc }}"
+      style="left: {{ spLx }}px; top: {{ spLy }}px; width: 64px; height: 64px;"
+    ></image>
+    <image
+      show="{{ showSprites }}"
+      class="abs"
+      src="{{ spRSrc }}"
+      style="left: {{ spRx }}px; top: {{ spRy }}px; width: 64px; height: 64px;"
+    ></image>
 
-          <!-- Keychain Cheeks -->
-          <div
-            show="{{ showCheeks }}"
-            class="abs"
-            style="left: {{ cLx }}px; top: {{ cLy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
-          ></div>
-          <div
-            show="{{ showCheeks }}"
-            class="abs"
-            style="left: {{ cRx }}px; top: {{ cRy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
-          ></div>
+    <!-- Keychain Cheeks -->
+    <div
+      show="{{ showCheeks }}"
+      class="abs"
+      style="left: {{ cLx }}px; top: {{ cLy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
+    ></div>
+    <div
+      show="{{ showCheeks }}"
+      class="abs"
+      style="left: {{ cRx }}px; top: {{ cRy }}px; width: {{ cW }}px; height: {{ cH }}px; border-radius: 9px; background-color: #ff6fa9;"
+    ></div>
 
-          <!-- Keychain Mouth -->
-          <image
-            show="{{ showMouth }}"
-            class="abs"
-            src="{{ mouthSrc }}"
-            style="left: {{ mX }}px; top: {{ mY }}px; width: {{ mW }}px; height: {{ mH }}px;"
-          ></image>
-    </div>
+    <!-- Keychain Mouth -->
+    <image
+      show="{{ showMouth }}"
+      class="abs"
+      src="{{ mouthSrc }}"
+      style="left: {{ mX }}px; top: {{ mY }}px; width: {{ mW }}px; height: {{ mH }}px;"
+    ></image>
 
-    <!-- Full-screen Touch Zones (Ultra-snappy because JS runs only ~5Hz!) -->
+    <!-- Full-screen Touch Zones -->
     <div class="zone-top" onclick="onPetTap"></div>
     <div class="zone-mid" onclick="onPokeTap"></div>
     <div class="zone-bot" onclick="toggleHud"></div>
 
-    <!-- Smart Auto-Hiding Dock -->
+    <!-- Auto-Hiding Control Dock (Shown immediately on boot with EXIT ready!) -->
     <div show="{{ showHud }}" class="hud-dock">
       <text class="hud-status">{{ hudStatus }}</text>
 
@@ -144,15 +120,6 @@
         <div class="btn {{ orient === 1 ? 'btn-active-b' : 'btn-dim' }}" onclick="toggleOrient">
           <text class="btn-txt">{{ orientLabel }}</text>
         </div>
-        <div class="btn {{ stayOn ? 'btn-active-g' : 'btn-dim' }}" onclick="toggleStayOn">
-          <text class="btn-txt">{{ stayLabel }}</text>
-        </div>
-      </div>
-
-      <div class="hud-row">
-        <div class="btn btn-dim" onclick="triggerLaugh">
-          <text class="btn-txt">Laugh</text>
-        </div>
         <div class="btn btn-exit" onclick="exitApp">
           <text class="btn-txt">EXIT</text>
         </div>
@@ -166,57 +133,53 @@ import app from "@system.app"
 import sensor from "@system.sensor"
 import vibrator from "@system.vibrator"
 import storage from "@system.storage"
-import battery from "@system.battery"
-import brightness from "@system.brightness"
 
 // ============================================================================
-// 5Hz Coarse IMU + Native 60fps LVGL Transition Architecture (RoboEyes Inspired!)
-// JS sleeps 95% of the time; LVGL C engine handles 60fps ease-out smoothing!
+// ULTRA-SAFE SINGLE-TIMER ENGINE (Zero CSS transition, Zero nested containers!)
+// Everything runs inside ONE recursive setTimeout(66ms) after a 1.2s boot guard.
 // ============================================================================
 var S = {
   alive: false,
-  brainTimer: null,
-  blinkTimer: null,
-  blinkEndTimer: null,
-  dizzyTimer: null,
-  battTimer: null,
-  hudTimer: null,
-  animTimers: [],
+  loopId: null,
+  bootId: null,
+  hudHideAt: 0,
+  lastMs: 0,
+  lastVibeMs: 0,
 
-  // skin: 0=RoboEye (DdUGy_ozRss cyan block!), 1=DeskBot (blue+LED), 2=Keychain (cyan+mouth)
+  // skin: 0=RoboEye (DdUGy_ozRss), 1=DeskBot, 2=Keychain
   skin: 0,
-  orient: 0,     // 0=Portrait, 1=Landscape
-  stayOn: false,
+  orient: 0,
 
-  // Smooth low-pass IMU + 25fps position smoothing (only 2 ints rigX/rigY move!)
-  ax: 0, ay: 0, az: 9.8,
+  // Low-pass IMU (sensor callback does ZERO UI writes!)
   fAx: 0, fAy: 0,
   accLive: false,
   accErr: "",
   prevMag: 9.8,
-  imuU: 0, imuV: 0,
-  curU: 0, curV: 0,
-  moveTimer: null,
-  lastMoveMs: 0,
-
-  // Crisp Saccade & Fixation (hold still -> snap fast -> hold!)
-  gazeU: 0, gazeV: 0,
-  gazeHoldLeft: 1.4,
-  joltU: 0, joltV: 0,
-
-  // ALife + Habituation
-  mood: "normal",
-  moodEndMs: 0,
-  isBlinking: false,
   shakeEnergy: 0,
   lastSpikeMs: 0,
+
+  // Smooth motion state
+  curU: 0, curV: 0,
+  gazeU: 0, gazeV: 0,
+  gazeHold: 1.4,
+  bounceU: 0, bounceVu: 0,
+  bounceV: 0, bounceVv: 0,
+
+  // Expressions & Blink (handled inside the same single loop!)
+  mood: "normal",
+  moodEndMs: 0,
   pokeBurst: 0,
   lastPokeMs: 0,
-  charging: false,
-  chargeStartMs: 0,
-  lastVibeMs: 0,
+  blinkLeft: 2.2,
+  blinkCloseLeft: 0,
+  doubleBlink: false,
   spFrame: 0,
+  spAcc: 0,
 
+  // Pending haptic queue handled cleanly inside the single loop
+  vibeQueue: [],
+
+  // Dirty-check cache
   prev: {}
 }
 
@@ -236,138 +199,111 @@ export default {
     skin: 0,
     orient: 0,
     orientLabel: "縦 212x520",
-    stayOn: false,
-    stayLabel: "常時点灯:OFF",
     showHud: true,
-    hudStatus: "RoboEye · 60FPS",
+    hudStatus: "BOOT SAFE...",
 
     showLed: false,
-    ledX: 101, ledY: 118,
+    ledX: 101, ledY: 120,
     ledColor: "#22c55e",
 
-    // Moving Face Box (proven position:absolute: ONLY 2 ints updated at 25fps!)
-    rigX: 30,
-    rigY: 196,
-    boxW: 152,
-    boxH: 132,
-
-    // Eye Slots & Native 60fps Transition Eye Bodies (Blink + RoboEyes Curious Perspective!)
     showBaseEyes: true,
     eyeColor: "#44f2ff",
-    sW: 72, sH: 96,
-    sLx: 0, sLy: 0,
-    sRx: 80, sRy: 0,
-    eLw: 58, eLh: 76,
-    eRw: 58, eRh: 76,
-    eR: 16,
+    eR: 15,
+    eLx: 38, eLy: 212, eLw: 58, eLh: 72,
+    eRx: 116, eRy: 212, eRw: 58, eRh: 72,
 
     showGlint: false,
-    gLx: 16, gLy: 18,
-    gRx: 96, gRy: 18,
+    gLx: 48, gLy: 224,
+    gRx: 126, gRy: 224,
 
-    // Happy Crescent Lower Masks (height transitions 0 -> 58 at 60fps!)
-    bLx: 0, bLy: 42,
-    bRx: 80, bRy: 42,
-    bW: 72, bMaxH: 60, bH: 0, bR: 34,
+    showHappy: false,
+    bLx: 32, bLy: 252,
+    bRx: 110, bRy: 252,
+    bW: 70, bH: 58,
 
-    // Angry diagonal masks
     showAngry: false,
     diagLSrc: "/common/lid_dr.png",
     diagRSrc: "/common/lid_dl.png",
-    dLx: 2, dLy: 6, dRx: 82, dRy: 6, dSz: 68,
+    dLx: 33, dLy: 208,
+    dRx: 111, dRy: 208,
 
-    // Special Sprites (Dizzy / Heart / Chevron > <)
     showSprites: false,
     spLSrc: "/common/sp_c_0.png",
     spRSrc: "/common/sp_c_0.png",
-    spLx: 4, spLy: 16, spRx: 84, spRy: 16, spSz: 64,
+    spLx: 35, spLy: 216,
+    spRx: 113, spRy: 216,
 
-    // Keychain Cheeks & Mouth
     showCheeks: false,
-    cLx: -4, cLy: 88, cRx: 136, cRy: 88, cW: 20, cH: 10,
+    cLx: 24, cLy: 288,
+    cRx: 168, cRy: 288,
+    cW: 20, cH: 10,
+
     showMouth: false,
     mouthSrc: "/common/m_smile.png",
-    mX: 48, mY: 94, mW: 56, mH: 32
+    mX: 78, mY: 292, mW: 56, mH: 32
   },
 
   onInit() {
     S.alive = true
     S.prev = {}
-    this.applyLayout()
+    S.vibeQueue = []
+    S.hudHideAt = Date.now() + 4500
     this.loadPrefs()
-    this.startSensor()
-    this.startBatteryPoll()
-    this.startBrainLoop()
-    this.scheduleMoveTick()
-    this.scheduleNextBlink()
-    this.scheduleHudHide(3000)
+    // Render frame 0 cleanly with EXIT button ready BEFORE starting sensor or loop!
+    this.renderFrame()
+    var self = this
+    S.bootId = setTimeout(function () {
+      S.bootId = null
+      if (!S.alive) return
+      S.lastMs = Date.now()
+      self.startSensor()
+      self.scheduleTick()
+    }, 1000)
   },
 
   onHide() {
-    S.alive = false
-    this.clearTimers()
-    this.applyKeepScreen(false)
+    this.stopEngine()
   },
 
   onShow() {
     if (!S.alive) {
       S.alive = true
-      S.lastMoveMs = Date.now()
-      this.startBrainLoop()
-      this.scheduleMoveTick()
-      this.scheduleNextBlink()
+      S.lastMs = Date.now()
+      this.startSensor()
+      this.scheduleTick()
     }
-    if (S.stayOn) this.applyKeepScreen(true)
   },
 
   onDestroy() {
-    this.cleanup()
+    this.stopEngine()
   },
 
   onBackPress() {
-    this.cleanup()
+    this.stopEngine()
     return false
   },
 
-  clearTimers() {
-    if (S.brainTimer) { clearInterval(S.brainTimer); S.brainTimer = null }
-    if (S.moveTimer) { clearTimeout(S.moveTimer); S.moveTimer = null }
-    if (S.blinkTimer) { clearTimeout(S.blinkTimer); S.blinkTimer = null }
-    if (S.blinkEndTimer) { clearTimeout(S.blinkEndTimer); S.blinkEndTimer = null }
-    if (S.dizzyTimer) { clearInterval(S.dizzyTimer); S.dizzyTimer = null }
-    for (var i = 0; i < S.animTimers.length; i++) clearTimeout(S.animTimers[i])
-    S.animTimers = []
-  },
-
-  cleanup() {
+  stopEngine() {
     S.alive = false
-    this.clearTimers()
-    if (S.battTimer) { clearInterval(S.battTimer); S.battTimer = null }
-    if (S.hudTimer) { clearTimeout(S.hudTimer); S.hudTimer = null }
+    if (S.bootId) { clearTimeout(S.bootId); S.bootId = null }
+    if (S.loopId) { clearTimeout(S.loopId); S.loopId = null }
+    S.vibeQueue = []
     try { sensor.unsubscribeAccelerometer() } catch (e) {}
-    this.applyKeepScreen(false)
-  },
-
-  after(ms, fn) {
-    var tid = setTimeout(fn, ms)
-    S.animTimers.push(tid)
-    if (S.animTimers.length > 24) S.animTimers.splice(0, 12)
   },
 
   loadPrefs() {
     var self = this
     try {
       storage.get({
-        key: "eyecharm_v11",
+        key: "eyecharm_v12",
         success: function (val) {
           if (val) {
             try {
               var obj = JSON.parse(val)
               if (obj.skin >= 0 && obj.skin <= 2) S.skin = obj.skin
               if (obj.orient === 0 || obj.orient === 1) S.orient = obj.orient
-              self.syncPrefLabels()
-              self.applyLayout()
-              self.renderNow()
+              self.syncLabels()
+              self.renderFrame()
             } catch (e) {}
           }
         }
@@ -378,125 +314,22 @@ export default {
   savePrefs() {
     try {
       storage.set({
-        key: "eyecharm_v11",
+        key: "eyecharm_v12",
         value: JSON.stringify({ skin: S.skin, orient: S.orient })
       })
     } catch (e) {}
   },
 
-  syncPrefLabels() {
+  syncLabels() {
     this.skin = S.skin
     this.orient = S.orient
     this.orientLabel = S.orient === 0 ? "縦 212x520" : "横 520x212"
-    this.stayOn = S.stayOn
-    this.stayLabel = S.stayOn ? "常時点灯:ON" : "常時点灯:OFF"
   },
 
-  applyKeepScreen(on) {
-    try { brightness.setKeepScreenOn({ keepScreenOn: !!on }) } catch (e) {}
-  },
-
-  // Base geometry for each skin & orientation (called only on switch!)
-  getBaseEyeDims() {
-    var isLand = (S.orient === 1)
-    if (S.skin === 0) {
-      // RoboEye (nooiseyboy / DdUGy_ozRss): iconic bright cyan rounded-rect blocks!
-      return isLand
-        ? { w: 72, h: 66, r: 16, col: "#44f2ff" }
-        : { w: 58, h: 72, r: 15, col: "#44f2ff" }
-    } else if (S.skin === 1) {
-      // DeskBot (summerr.exe): taller soft glowing blue ovals + green LED
-      return isLand
-        ? { w: 86, h: 72, r: 34, col: "#58b4ff" }
-        : { w: 60, h: 82, r: 29, col: "#58b4ff" }
-    } else {
-      // Keychain (rekko_co): cute cyan rounded eyes + cheeks + mouth
-      return isLand
-        ? { w: 70, h: 64, r: 24, col: "#3ef2e3" }
-        : { w: 56, h: 66, r: 22, col: "#3ef2e3" }
-    }
-  },
-
-  applyLayout() {
-    var isLand = (S.orient === 1)
-    var isDesk = (S.skin === 1)
-    var isKey  = (S.skin === 2)
-    var d = this.getBaseEyeDims()
-
-    setIf(this, "eyeColor", d.col)
-    setIf(this, "eR", d.r)
-    setIf(this, "showLed", isDesk)
-    setIf(this, "showMouth", isKey)
-
-    if (!isLand) {
-      // Portrait compact face-box: 152 x 132
-      setIf(this, "boxW", 152); setIf(this, "boxH", 132)
-      setIf(this, "sW", 72); setIf(this, "sH", 96)
-      setIf(this, "sLx", 0);  setIf(this, "sLy", 0)
-      setIf(this, "sRx", 80); setIf(this, "sRy", 0)
-      setIf(this, "ledX", 101); setIf(this, "ledY", 118)
-
-      setIf(this, "gLx", 18); setIf(this, "gLy", 20)
-      setIf(this, "gRx", 98); setIf(this, "gRy", 20)
-
-      // Lower crescent smile masks aligned to bottom of each eye slot
-      setIf(this, "bW", 72); setIf(this, "bMaxH", 54); setIf(this, "bR", 34)
-      setIf(this, "bLx", 0);  setIf(this, "bLy", 44)
-      setIf(this, "bRx", 80); setIf(this, "bRy", 44)
-
-      setIf(this, "dSz", 68)
-      setIf(this, "dLx", 2); setIf(this, "dLy", 6)
-      setIf(this, "dRx", 82); setIf(this, "dRy", 6)
-      setIf(this, "diagLSrc", "/common/lid_dr.png")
-      setIf(this, "diagRSrc", "/common/lid_dl.png")
-
-      setIf(this, "spSz", 64)
-      setIf(this, "spLx", 4); setIf(this, "spLy", 16)
-      setIf(this, "spRx", 84); setIf(this, "spRy", 16)
-
-      setIf(this, "cW", 20); setIf(this, "cH", 10)
-      setIf(this, "cLx", 0); setIf(this, "cLy", 92)
-      setIf(this, "cRx", 132); setIf(this, "cRy", 92)
-      setIf(this, "mW", 56); setIf(this, "mH", 32)
-      setIf(this, "mX", 48); setIf(this, "mY", 96)
-    } else {
-      // Landscape 90deg CW compact face-box: 136 x 196 (eyes stacked along Y!)
-      setIf(this, "boxW", 136); setIf(this, "boxH", 196)
-      setIf(this, "sW", 100); setIf(this, "sH", 86)
-      setIf(this, "sLx", 36); setIf(this, "sLy", 0)
-      setIf(this, "sRx", 36); setIf(this, "sRy", 110)
-      setIf(this, "ledX", 180); setIf(this, "ledY", 255)
-
-      setIf(this, "gLx", 102); setIf(this, "gLy", 20)
-      setIf(this, "gRx", 102); setIf(this, "gRy", 130)
-
-      // Landscape smile mask comes from left edge (-X = chin)
-      setIf(this, "bW", 56); setIf(this, "bMaxH", 86); setIf(this, "bR", 34)
-      setIf(this, "bLx", 24); setIf(this, "bLy", 0)
-      setIf(this, "bRx", 24); setIf(this, "bRy", 110)
-
-      setIf(this, "dSz", 74)
-      setIf(this, "dLx", 62); setIf(this, "dLy", 6)
-      setIf(this, "dRx", 62); setIf(this, "dRy", 116)
-      setIf(this, "diagLSrc", "/common/lid_dr_r.png")
-      setIf(this, "diagRSrc", "/common/lid_dl_r.png")
-
-      setIf(this, "spSz", 74)
-      setIf(this, "spLx", 48); setIf(this, "spLy", 6)
-      setIf(this, "spRx", 48); setIf(this, "spRy", 116)
-
-      setIf(this, "cW", 10); setIf(this, "cH", 22)
-      setIf(this, "cLx", 24); setIf(this, "cLy", 0)
-      setIf(this, "cRx", 24); setIf(this, "cRy", 174)
-      setIf(this, "mW", 32); setIf(this, "mH", 56)
-      setIf(this, "mX", 0);  setIf(this, "mY", 70)
-    }
-  },
-
-  // --- Proven "game" IMU with ultra-cheap LP filter (ZERO DOM writes inside callback!) ---
+  // --- Sensor: ultra-cheap math ONLY, zero UI writes! ---
   startSensor() {
     var self = this
-    var trySub = function (mode, nextMode) {
+    var trySub = function (mode, fallback) {
       try {
         sensor.subscribeAccelerometer({
           interval: mode,
@@ -505,234 +338,72 @@ export default {
           },
           fail: function (data, code) {
             S.accErr = mode + ":" + code
-            if (nextMode) trySub(nextMode, null)
+            if (fallback) trySub(fallback, null)
           }
         })
       } catch (e) {
         S.accErr = "EX"
       }
     }
-    trySub("game", "ui")
+    trySub("ui", "game")
   },
 
   onAccel(ret) {
-    // Runs lightweight math ONLY (no ViewModel/DOM writes -> zero lag!)
     var ax = Number(ret.x) || 0
     var ay = Number(ret.y) || 0
     var az = Number(ret.z) || 0
     S.accLive = true
-    S.ax = ax; S.ay = ay; S.az = az
-    // Smooth low-pass filter on raw accel
-    S.fAx = S.fAx * 0.78 + ax * 0.22
-    S.fAy = S.fAy * 0.78 + ay * 0.22
+    S.fAx = S.fAx * 0.68 + ax * 0.32
+    S.fAy = S.fAy * 0.68 + ay * 0.32
 
     var mag = Math.sqrt(ax * ax + ay * ay + az * az)
     var dMag = Math.abs(mag - S.prevMag)
     S.prevMag = mag
 
-    // Strict multi-shake detector (requires 3-4 vigorous shakes in a row)
+    // Require 3-4 vigorous consecutive shakes to trigger dizzy (no accidental misfires!)
     var now = Date.now()
-    if ((mag > 24.5 || dMag > 14.5) && (now - S.lastSpikeMs > 160)) {
+    if ((mag > 24.5 || dMag > 14.5) && (now - S.lastSpikeMs > 150)) {
       S.lastSpikeMs = now
       S.shakeEnergy = clamp(S.shakeEnergy + 0.36, 0, 1.4)
+      S.bounceVu += (ax >= 0 ? -160 : 160)
       if (S.shakeEnergy >= 1.0 && S.mood !== "dizzy") {
         S.shakeEnergy = 0
-        this.enterDizzy()
+        S.mood = "dizzy"
+        S.moodEndMs = now + 2600
+        this.queueVibe([0, 120, 250])
       }
-    }
-  },
-
-  startBatteryPoll() {
-    var self = this
-    var poll = function () {
-      try {
-        battery.getStatus({
-          success: function (d) {
-            var isChg = !!(d && d.charging)
-            if (isChg && !S.charging) {
-              S.chargeStartMs = Date.now()
-              self.playVibePattern([0, 160, 320])
-            }
-            S.charging = isChg
-          }
-        })
-      } catch (e) {}
-    }
-    poll()
-    S.battTimer = setInterval(poll, 7000)
-  },
-
-  // --- Paced 170ms (~5.8Hz) Brain & IMU Push (synced with 160ms LVGL 60fps transition!) ---
-  startBrainLoop() {
-    var self = this
-    if (S.brainTimer) clearInterval(S.brainTimer)
-    S.brainTimer = setInterval(function () {
-      if (!S.alive) return
-      self.brainStep()
-    }, 170)
-  },
-
-  brainStep() {
-    var now = Date.now()
-    S.shakeEnergy = Math.max(0, S.shakeEnergy - 0.10)
-
-    // Map smoothed accelerometer into face U/V (exaggerated response: 4.5 m/s^2 = full travel!)
-    var rawU, rawV
-    if (S.orient === 0) {
-      rawU = clamp(-S.fAx / 4.2, -1.1, 1.1)
-      rawV = clamp(S.fAy / 4.2, -1.1, 1.1)
-    } else {
-      rawU = clamp(S.fAy / 4.2, -1.1, 1.1)
-      rawV = clamp(S.fAx / 4.2, -1.1, 1.1)
-    }
-    S.imuU = rawU
-    S.imuV = rawV
-
-    // Check mood expiry
-    if (S.charging) {
-      var chgSec = (now - S.chargeStartMs) / 1000
-      S.mood = chgSec < 4.5 ? "happy" : "sleepy"
-    } else if (S.mood !== "normal" && S.moodEndMs > 0 && now >= S.moodEndMs) {
-      this.stopDizzyLoop()
-      S.mood = "normal"
-      S.moodEndMs = 0
-    }
-
-    // When tilted clearly, let tilt dominate 100% so IMU response feels unmistakable!
-    var isTilted = (Math.abs(rawU) > 0.28 || Math.abs(rawV) > 0.28)
-    if (isTilted && S.mood !== "angry") {
-      S.gazeU *= 0.45
-      S.gazeV *= 0.45
-      S.gazeHoldLeft = 0.9
-    } else {
-      // Crisp RoboEyes Saccade & Fixation when held mostly level
-      S.gazeHoldLeft -= 0.17
-      if (S.gazeHoldLeft <= 0 && S.mood !== "angry") {
-        S.gazeHoldLeft = 1.0 + Math.random() * 1.9
-        var r = Math.random()
-        if (S.charging) {
-          S.gazeU = 0; S.gazeV = 0.85
-        } else if (r < 0.30) {
-          S.gazeU = 0; S.gazeV = 0
-        } else if (r < 0.72) {
-          S.gazeU = Math.random() < 0.5 ? -0.95 : 0.95
-          S.gazeV = (Math.random() - 0.5) * 0.6
-        } else {
-          S.gazeU = (Math.random() - 0.5) * 1.4
-          S.gazeV = Math.random() < 0.5 ? -0.85 : 0.85
-        }
-      }
-    }
-
-    this.renderNow()
-  },
-
-  // --- Event-driven 60fps Native Blink (Zero polling!) ---
-  scheduleNextBlink() {
-    if (!S.alive) return
-    var self = this
-    var delay = Math.round(1800 + Math.random() * 3200)
-    S.blinkTimer = setTimeout(function () {
-      if (!S.alive) return
-      if (S.mood === "normal" || S.mood === "happy" || S.mood === "angry") {
-        self.doBlink(Math.random() < 0.18)
-      }
-      self.scheduleNextBlink()
-    }, delay)
-  },
-
-  doBlink(doubleBlink) {
-    var self = this
-    S.isBlinking = true
-    this.renderNow()
-    if (S.blinkEndTimer) clearTimeout(S.blinkEndTimer)
-    S.blinkEndTimer = setTimeout(function () {
-      S.isBlinking = false
-      self.renderNow()
-      if (doubleBlink && S.alive) {
-        self.after(150, function () { self.doBlink(false) })
-      }
-    }, 135)
-  },
-
-  enterDizzy() {
-    var self = this
-    S.mood = "dizzy"
-    S.moodEndMs = Date.now() + 2800
-    this.playVibePattern([0, 100, 220])
-    this.stopDizzyLoop()
-    S.dizzyTimer = setInterval(function () {
-      if (!S.alive || S.mood !== "dizzy") { self.stopDizzyLoop(); return }
-      S.spFrame = (S.spFrame + 1) % 4
-      S.joltU = (S.spFrame % 2 === 0 ? 12 : -12)
-      S.joltV = (S.spFrame < 2 ? -10 : 10)
-      self.renderNow()
-    }, 130)
-    this.renderNow()
-  },
-
-  stopDizzyLoop() {
-    if (S.dizzyTimer) { clearInterval(S.dizzyTimer); S.dizzyTimer = null }
-    S.joltU = 0; S.joltV = 0
-  },
-
-  // --- Cute Macro Animations (RoboEyes style: 60fps native bounce & laugh shake!) ---
-  runBounceAnim() {
-    var self = this
-    S.joltV = -28; this.renderNow()
-    this.after(140, function () { S.joltV = 12; self.renderNow() })
-    this.after(280, function () { S.joltV = -16; self.renderNow() })
-    this.after(420, function () { S.joltV = 0; self.renderNow() })
-  },
-
-  runLaughShake() {
-    var self = this
-    S.mood = "laugh"
-    S.moodEndMs = Date.now() + 1500
-    this.playVibePattern([0, 85, 175])
-    var seq = [-24, 24, -20, 20, -12, 12, 0]
-    for (var i = 0; i < seq.length; i++) {
-      (function (dx, idx) {
-        self.after(idx * 115, function () {
-          S.joltU = dx
-          self.renderNow()
-        })
-      })(seq[i], i)
     }
   },
 
   vibeOnce() {
     var now = Date.now()
-    if (now - S.lastVibeMs < 75) return
+    if (now - S.lastVibeMs < 80) return
     S.lastVibeMs = now
     try { vibrator.vibrate({ mode: "short" }) } catch (e) {}
   },
 
-  playVibePattern(delaysMs) {
-    var self = this
-    for (var i = 0; i < delaysMs.length; i++) {
-      var d = delaysMs[i]
-      if (d <= 0) self.vibeOnce()
-      else self.after(d, function () { self.vibeOnce() })
+  queueVibe(delays) {
+    var now = Date.now()
+    for (var i = 0; i < delays.length; i++) {
+      if (delays[i] <= 0) this.vibeOnce()
+      else S.vibeQueue.push(now + delays[i])
     }
   },
 
   // --- Touch Actions ---
   onPetTap() {
-    if (this.showHud) { this.hideHud(); return }
-    this.stopDizzyLoop()
+    if (this.showHud) { this.showHud = false; return }
     S.shakeEnergy = 0
     S.pokeBurst = 0
     S.mood = Math.random() < 0.35 ? "love" : "happy"
     S.moodEndMs = Date.now() + 2200
-    S.gazeU = 0; S.gazeV = -0.3; S.gazeHoldLeft = 2.0
-    this.playVibePattern([0, 95, 195])
-    this.runBounceAnim()
+    S.bounceVv -= 280
+    S.gazeU = 0; S.gazeV = -0.3; S.gazeHold = 2.0
+    this.queueVibe([0, 110, 220])
   },
 
   onPokeTap() {
-    if (this.showHud) { this.hideHud(); return }
-    this.stopDizzyLoop()
+    if (this.showHud) { this.showHud = false; return }
     var now = Date.now()
     S.pokeBurst = (now - S.lastPokeMs < 5000) ? S.pokeBurst + 1 : 1
     S.lastPokeMs = now
@@ -740,141 +411,229 @@ export default {
     if (S.pokeBurst <= 2) {
       S.mood = "surprised"
       S.moodEndMs = now + 1200
+      S.bounceVv -= 320
       this.vibeOnce()
-      this.runBounceAnim()
     } else if (S.pokeBurst <= 4) {
-      this.runLaughShake()
+      S.mood = "laugh"
+      S.moodEndMs = now + 1500
+      S.bounceVu += (S.pokeBurst % 2 === 0 ? 280 : -280)
+      S.bounceVv -= 200
+      this.queueVibe([0, 100, 200])
     } else {
       S.mood = "angry"
       S.moodEndMs = now + 2600
-      S.gazeU = Math.random() < 0.5 ? -1.0 : 1.0
-      S.gazeV = -0.35
-      S.gazeHoldLeft = 2.6
-      this.playVibePattern([0, 125])
-      this.renderNow()
+      var away = Math.random() < 0.5 ? -1.0 : 1.0
+      S.gazeU = away; S.gazeV = -0.35; S.gazeHold = 2.6
+      S.bounceVu += away * 260
+      this.queueVibe([0, 130])
     }
   },
 
   toggleHud() {
     this.showHud = !this.showHud
-    if (this.showHud) this.scheduleHudHide(5500)
-    else if (S.hudTimer) { clearTimeout(S.hudTimer); S.hudTimer = null }
+    if (this.showHud) S.hudHideAt = Date.now() + 5500
   },
 
-  hideHud() {
-    this.showHud = false
-    if (S.hudTimer) { clearTimeout(S.hudTimer); S.hudTimer = null }
+  setRoboEye()  { S.skin = 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
+  setDeskBot()  { S.skin = 1; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
+  setKeychain() { S.skin = 2; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
+  toggleOrient(){ S.orient = S.orient === 0 ? 1 : 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
+
+  exitApp() {
+    this.stopEngine()
+    try { app.terminate() } catch (e) {}
   },
 
-  scheduleHudHide(ms) {
-    var self = this
-    if (S.hudTimer) clearTimeout(S.hudTimer)
-    S.hudTimer = setTimeout(function () { self.showHud = false; S.hudTimer = null }, ms)
-  },
-
-  setRoboEye()  { S.skin = 0; this.syncPrefLabels(); this.applyLayout(); this.savePrefs(); this.vibeOnce(); this.renderNow(); this.scheduleHudHide(3200) },
-  setDeskBot()  { S.skin = 1; this.syncPrefLabels(); this.applyLayout(); this.savePrefs(); this.vibeOnce(); this.renderNow(); this.scheduleHudHide(3200) },
-  setKeychain() { S.skin = 2; this.syncPrefLabels(); this.applyLayout(); this.savePrefs(); this.vibeOnce(); this.renderNow(); this.scheduleHudHide(3200) },
-  toggleOrient(){ S.orient = S.orient === 0 ? 1 : 0; this.syncPrefLabels(); this.applyLayout(); this.savePrefs(); this.vibeOnce(); this.renderNow(); this.scheduleHudHide(3200) },
-  toggleStayOn(){ S.stayOn = !S.stayOn; this.applyKeepScreen(S.stayOn); this.syncPrefLabels(); this.vibeOnce(); this.scheduleHudHide(3200) },
-  triggerLaugh(){ this.hideHud(); this.runLaughShake() },
-  exitApp()     { this.cleanup(); try { app.terminate() } catch (e) {} },
-
-  // --- Ultra-light 25fps Position Loop (writes ONLY 2 ints: rigX, rigY!) ---
-  scheduleMoveTick() {
+  // --- SINGLE RECURSIVE LOOP (66ms = ~15fps, NEVER piles up!) ---
+  scheduleTick() {
     if (!S.alive) return
     var self = this
-    S.moveTimer = setTimeout(function () {
+    S.loopId = setTimeout(function () {
+      S.loopId = null
       if (!S.alive) return
-      self.moveStep()
-      self.scheduleMoveTick()
-    }, 40)
+      self.tick()
+      self.scheduleTick()
+    }, 66)
   },
 
-  moveStep() {
+  tick() {
+    var now = Date.now()
+    var dt = (now - S.lastMs) / 1000
+    S.lastMs = now
+    if (dt <= 0 || dt > 0.16) dt = 0.066
+
+    // Drain haptic queue
+    while (S.vibeQueue.length > 0 && S.vibeQueue[0] <= now) {
+      S.vibeQueue.shift()
+      this.vibeOnce()
+    }
+
+    // Auto-hide HUD
+    if (this.showHud && S.hudHideAt > 0 && now >= S.hudHideAt) {
+      this.showHud = false
+    }
+
+    // Decay shake energy & mood timer
+    S.shakeEnergy = Math.max(0, S.shakeEnergy - dt * 0.55)
+    if (S.mood !== "normal" && S.moodEndMs > 0 && now >= S.moodEndMs) {
+      S.mood = "normal"
+      S.moodEndMs = 0
+    }
+
+    // Map smoothed IMU into face U/V
     var isLand = (S.orient === 1)
-    // Target normalized U/V from IMU tilt + autonomous saccade
-    var rawU, rawV
-    if (!isLand) {
-      rawU = clamp(-S.fAx / 4.2, -1.15, 1.15)
-      rawV = clamp(S.fAy / 4.2, -1.15, 1.15)
+    var imuU = clamp((isLand ? S.fAy : -S.fAx) / 4.2, -1.15, 1.15)
+    var imuV = clamp((isLand ? S.fAx :  S.fAy) / 4.2, -1.15, 1.15)
+    var isTilted = (Math.abs(imuU) > 0.25 || Math.abs(imuV) > 0.25)
+
+    // Autonomous crisp RoboEyes Saccade when level; full tilt priority when tilted!
+    if (isTilted && S.mood !== "angry") {
+      S.gazeU *= 0.5
+      S.gazeV *= 0.5
+      S.gazeHold = 0.8
     } else {
-      rawU = clamp(S.fAy / 4.2, -1.15, 1.15)
-      rawV = clamp(S.fAx / 4.2, -1.15, 1.15)
+      S.gazeHold -= dt
+      if (S.gazeHold <= 0 && S.mood !== "angry") {
+        S.gazeHold = 0.9 + Math.random() * 1.8
+        var r = Math.random()
+        if (r < 0.32) { S.gazeU = 0; S.gazeV = 0 }
+        else if (r < 0.75) { S.gazeU = Math.random() < 0.5 ? -0.95 : 0.95; S.gazeV = (Math.random() - 0.5) * 0.5 }
+        else { S.gazeU = (Math.random() - 0.5) * 1.2; S.gazeV = Math.random() < 0.5 ? -0.85 : 0.85 }
+      }
     }
-    S.imuU = rawU
-    S.imuV = rawV
 
-    var targetU = clamp(S.gazeU * 0.65 + S.imuU * 1.15, -1.25, 1.25)
-    var targetV = clamp(S.gazeV * 0.65 + S.imuV * 1.15, -1.25, 1.25)
+    // Fast snappy glide toward target
+    var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -1.25, 1.25)
+    var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -1.25, 1.25)
+    S.curU += (tU - S.curU) * 0.42
+    S.curV += (tV - S.curV) * 0.42
 
-    // Silky exponential glide toward target
-    S.curU += (targetU - S.curU) * 0.34
-    S.curV += (targetV - S.curV) * 0.34
+    // Elastic spring bounce for taps/laugh
+    S.bounceVu += (-S.bounceU * 150 - S.bounceVu * 10) * dt
+    S.bounceU = clamp(S.bounceU + S.bounceVu * dt, -34, 34)
+    S.bounceVv += (-S.bounceV * 150 - S.bounceVv * 10) * dt
+    S.bounceV = clamp(S.bounceV + S.bounceVv * dt, -42, 42)
 
-    var rX, rY
-    if (!isLand) {
-      rX = Math.round(clamp(30 + S.curU * 30 + S.joltU, 0, 60))
-      rY = Math.round(clamp(196 + S.curV * 94 + S.joltV, 88, 304))
-    } else {
-      rX = Math.round(clamp(38 - S.curV * 34 - S.joltV, 2, 74))
-      rY = Math.round(clamp(162 + S.curU * 102 + S.joltU, 44, 280))
+    // Blink state machine (2-step crisp RoboEyes blink!)
+    if (S.blinkCloseLeft > 0) {
+      S.blinkCloseLeft -= dt
+      if (S.blinkCloseLeft <= 0) {
+        S.blinkCloseLeft = 0
+        if (S.doubleBlink) { S.doubleBlink = false; S.blinkLeft = 0.16 }
+        else S.blinkLeft = 1.8 + Math.random() * 3.0
+      }
+    } else if (S.mood === "normal" || S.mood === "happy" || S.mood === "angry") {
+      S.blinkLeft -= dt
+      if (S.blinkLeft <= 0) {
+        S.blinkCloseLeft = 0.13
+        S.doubleBlink = Math.random() < 0.18
+      }
     }
-    setIf(this, "rigX", rX)
-    setIf(this, "rigY", rY)
+
+    // Dizzy spiral frame clock
+    if (S.mood === "dizzy") {
+      S.spAcc += dt
+      if (S.spAcc >= 0.13) { S.spAcc = 0; S.spFrame = (S.spFrame + 1) % 4 }
+    }
+
+    this.renderFrame()
   },
 
-  // --- Push Mood & 60fps Eye Shape Changes (runs at ~5.8Hz & on events) ---
-  renderNow() {
+  renderFrame() {
     var isLand = (S.orient === 1)
     var isRobo = (S.skin === 0)
     var isDesk = (S.skin === 1)
     var isKey  = (S.skin === 2)
-    var d = this.getBaseEyeDims()
 
-    var totU = clamp(S.gazeU * 0.65 + S.imuU * 1.15, -1.25, 1.25)
-    // Also snap position immediately for instant tap/jolt responsiveness
-    this.moveStep()
+    // Base dimensions per skin
+    var bw, bh, rad, col
+    if (isRobo) { bw = isLand ? 66 : 58; bh = isLand ? 74 : 72; rad = 15; col = "#44f2ff" }
+    else if (isDesk) { bw = isLand ? 72 : 60; bh = isLand ? 86 : 82; rad = 28; col = "#58b4ff" }
+    else { bw = isLand ? 64 : 56; bh = isLand ? 70 : 66; rad = 22; col = "#3ef2e3" }
 
-    // RoboEyes 'Curious' Outer-Eye Perspective Expansion + Blink + Surprised + Sleepy!
-    // All animated natively at 60fps via CSS transition on width/height!
+    var gap = isLand ? 28 : 20
+    var wobU = S.mood === "dizzy" ? (S.spFrame % 2 === 0 ? 10 : -10) : 0
+    var wobV = S.mood === "dizzy" ? (S.spFrame < 2 ? -8 : 8) : 0
+
+    // Face center in face-local (u = across eyes, v = vertical down)
+    var fU = clamp(S.curU * (isLand ? 96 : 30) + S.bounceU + wobU, isLand ? -110 : -34, isLand ? 110 : 34)
+    var fV = clamp(S.curV * (isLand ? 32 : 90) + S.bounceV + wobV, isLand ? -36 : -105, isLand ? 36 : 105)
+
+    // Helper: face-local center (u, v) + size (fw, fh) -> Band 10 screen coords
+    // Portrait: x = 106 + u, y = 248 + v, w = fw, h = fh
+    // Landscape (90 deg CW): x = 106 - v, y = 260 + u, w = fh, h = fw
+    function toScr(u, v, fw, fh) {
+      if (!isLand) {
+        return { x: Math.round(106 + u - fw / 2), y: Math.round(248 + v - fh / 2), w: fw, h: fh }
+      } else {
+        return { x: Math.round(106 - v - fh / 2), y: Math.round(260 + u - fw / 2), w: fh, h: fw }
+      }
+    }
+
+    var half = (bw + gap) / 2
+    var isBlinking = S.blinkCloseLeft > 0
     var useSprites = (S.mood === "dizzy" || S.mood === "love" || S.mood === "laugh")
+
+    // RoboEyes 'curious' discrete outer-eye expansion (only 2 discrete sizes -> super fast!)
+    var hL = bh, hR = bh, wL = bw, wR = bw
+    if (isBlinking) {
+      hL = 10; hR = 10
+    } else if (S.mood === "surprised") {
+      wL = bw + 6; wR = bw + 6; hL = bh + 14; hR = bh + 14
+    } else {
+      if (S.curU < -0.4) hL = bh + 14
+      else if (S.curU > 0.4) hR = bh + 14
+    }
+
+    setIf(this, "showLed", isDesk)
+    if (isDesk) {
+      setIf(this, "ledX", isLand ? 180 : 101)
+      setIf(this, "ledY", isLand ? 255 : 120)
+      setIf(this, "ledColor", (S.mood === "dizzy" || S.mood === "angry") ? "#fb7185" : "#22c55e")
+    }
+
     setIf(this, "showBaseEyes", !useSprites)
     setIf(this, "showSprites", useSprites)
     setIf(this, "showAngry", !useSprites && S.mood === "angry")
-    setIf(this, "showGlint", !useSprites && !isRobo && !S.isBlinking && S.mood !== "sleepy")
+    setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
+    setIf(this, "showGlint", !useSprites && !isRobo && !isBlinking)
 
     if (!useSprites) {
-      // Outer eye expands when looking hard left/right (RoboEyes signature charm!)
-      var curL = totU < -0.35 ? 1.16 : (totU > 0.35 ? 0.92 : 1.0)
-      var curR = totU >  0.35 ? 1.16 : (totU < -0.35 ? 0.92 : 1.0)
-      var moodMulW = 1.0, moodMulH = 1.0
-      if (S.mood === "surprised") { moodMulW = 1.14; moodMulH = 1.24 }
-      else if (S.mood === "sleepy") { moodMulW = 1.04; moodMulH = 0.28 }
-      else if (S.mood === "happy") { moodMulW = 1.06; moodMulH = 1.04 }
+      var eL = toScr(fU - half, fV, wL, hL)
+      var eR = toScr(fU + half, fV, wR, hR)
+      setIf(this, "eyeColor", col)
+      setIf(this, "eR", isBlinking ? 5 : rad)
+      setIf(this, "eLx", eL.x); setIf(this, "eLy", eL.y); setIf(this, "eLw", eL.w); setIf(this, "eLh", eL.h)
+      setIf(this, "eRx", eR.x); setIf(this, "eRy", eR.y); setIf(this, "eRw", eR.w); setIf(this, "eRh", eR.h)
 
-      var wL, hL, wR, hR
-      if (!isLand) {
-        wL = Math.round(d.w * moodMulW * (S.isBlinking ? 1.12 : 1.0))
-        wR = Math.round(d.w * moodMulW * (S.isBlinking ? 1.12 : 1.0))
-        hL = S.isBlinking ? 8 : Math.round(d.h * moodMulH * curL)
-        hR = S.isBlinking ? 8 : Math.round(d.h * moodMulH * curR)
-      } else {
-        // In landscape, eye "height" (blink axis) is physical width (w)!
-        wL = S.isBlinking ? 8 : Math.round(d.w * moodMulH * curL)
-        wR = S.isBlinking ? 8 : Math.round(d.w * moodMulH * curR)
-        hL = Math.round(d.h * moodMulW * (S.isBlinking ? 1.10 : 1.0))
-        hR = Math.round(d.h * moodMulW * (S.isBlinking ? 1.10 : 1.0))
+      if (!isRobo && !isBlinking) {
+        var gL = toScr(fU - half - bw * 0.18, fV - bh * 0.22, 10, 10)
+        var gR = toScr(fU + half - bw * 0.18, fV - bh * 0.22, 10, 10)
+        setIf(this, "gLx", gL.x); setIf(this, "gLy", gL.y)
+        setIf(this, "gRx", gR.x); setIf(this, "gRy", gR.y)
       }
-      setIf(this, "eLw", clamp(wL, 8, isLand ? 96 : 70))
-      setIf(this, "eLh", clamp(hL, 8, isLand ? 84 : 94))
-      setIf(this, "eRw", clamp(wR, 8, isLand ? 96 : 70))
-      setIf(this, "eRh", clamp(hR, 8, isLand ? 84 : 94))
 
-      // Happy lower crescent mask smoothly grows at 60fps!
-      var happyMask = (S.mood === "happy" && !S.isBlinking) ? (isLand ? 52 : 48) : 0
-      setIf(this, "bH", happyMask)
+      if (S.mood === "happy" && !isBlinking) {
+        var bmL = toScr(fU - half, fV + bh * 0.44, bw + 12, bh)
+        var bmR = toScr(fU + half, fV + bh * 0.44, bw + 12, bh)
+        setIf(this, "bW", bmL.w); setIf(this, "bH", bmL.h)
+        setIf(this, "bLx", bmL.x); setIf(this, "bLy", bmL.y)
+        setIf(this, "bRx", bmR.x); setIf(this, "bRy", bmR.y)
+      }
+
+      if (S.mood === "angry") {
+        var dL = toScr(fU - half, fV - bh * 0.12, 68, 68)
+        var dR = toScr(fU + half, fV - bh * 0.12, 68, 68)
+        setIf(this, "dLx", dL.x); setIf(this, "dLy", dL.y)
+        setIf(this, "dRx", dR.x); setIf(this, "dRy", dR.y)
+        setIf(this, "diagLSrc", isLand ? "/common/lid_dr_r.png" : "/common/lid_dr.png")
+        setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
+      }
     } else {
+      var sL = toScr(fU - half, fV, 64, 64)
+      var sR = toScr(fU + half, fV, 64, 64)
+      setIf(this, "spLx", sL.x); setIf(this, "spLy", sL.y)
+      setIf(this, "spRx", sR.x); setIf(this, "spRy", sR.y)
       if (S.mood === "dizzy") {
         var pfx = isDesk ? "/common/sp_b_" : "/common/sp_c_"
         setIf(this, "spLSrc", pfx + S.spFrame + ".png")
@@ -889,24 +648,30 @@ export default {
       }
     }
 
-    if (isDesk) {
-      var ledCol = S.charging ? "#facc15" : (S.mood === "dizzy" || S.mood === "angry" ? "#fb7185" : "#22c55e")
-      setIf(this, "ledColor", ledCol)
-    }
-
     setIf(this, "showCheeks", isKey && (S.mood === "normal" || S.mood === "happy" || S.mood === "love" || S.mood === "laugh"))
     if (isKey) {
+      var chL = toScr(fU - half - bw * 0.25, fV + bh * 0.56, 20, 10)
+      var chR = toScr(fU + half + bw * 0.25, fV + bh * 0.56, 20, 10)
+      setIf(this, "cW", chL.w); setIf(this, "cH", chL.h)
+      setIf(this, "cLx", chL.x); setIf(this, "cLy", chL.y)
+      setIf(this, "cRx", chR.x); setIf(this, "cRy", chR.y)
+
+      var mp = toScr(fU, fV + bh * 0.58 + 10, 56, 32)
+      setIf(this, "showMouth", true)
+      setIf(this, "mX", mp.x); setIf(this, "mY", mp.y); setIf(this, "mW", mp.w); setIf(this, "mH", mp.h)
       var mk = "m_smile"
       if (S.mood === "happy" || S.mood === "love" || S.mood === "laugh") mk = "m_happy"
       else if (S.mood === "angry" || S.mood === "dizzy") mk = "m_sad"
       else if (S.mood === "surprised") mk = "m_open"
       setIf(this, "mouthSrc", "/common/" + mk + (isLand ? "_r.png" : ".png"))
+    } else {
+      setIf(this, "showMouth", false)
     }
 
     if (this.showHud) {
       var nm = isRobo ? "Robo" : (isDesk ? "Desk" : "Keych")
-      var accInfo = S.accLive ? (" X:" + S.fAx.toFixed(1) + " Y:" + S.fAy.toFixed(1)) : (" " + (S.accErr || "WAIT"))
-      setIf(this, "hudStatus", nm + accInfo)
+      var info = S.accLive ? (" X:" + S.fAx.toFixed(1) + " Y:" + S.fAy.toFixed(1)) : (" " + (S.accErr || "SAFE"))
+      setIf(this, "hudStatus", nm + info)
     }
   }
 }
@@ -918,36 +683,6 @@ export default {
   height: 520px;
   background-color: #000000;
   position: relative;
-}
-
-.face-box {
-  position: absolute;
-}
-
-.eye-slot {
-  position: absolute;
-  justify-content: center;
-  align-items: center;
-}
-
-/* Native 60fps blink & RoboEyes curious expansion! */
-.eye-body {
-  transition-property: all;
-  transition-duration: 120ms;
-  transition-timing-function: ease-out;
-}
-
-.bot-mask-slot {
-  position: absolute;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.bot-mask {
-  background-color: #000000;
-  transition-property: height;
-  transition-duration: 140ms;
-  transition-timing-function: ease-out;
 }
 
 .abs {
@@ -1039,10 +774,6 @@ export default {
 
 .btn-active-c {
   background-color: #0d9488;
-}
-
-.btn-active-g {
-  background-color: #16a34a;
 }
 
 .btn-exit {

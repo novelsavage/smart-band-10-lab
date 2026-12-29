@@ -1,8 +1,8 @@
 {
   "package": "com.novelsavage.band10.eyecharm",
   "name": "EyeCharm",
-  "versionName": "1.1.2",
-  "versionCode": 6,
+  "versionName": "1.2.0",
+  "versionCode": 7,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
   "deviceTypeList": [
@@ -20,12 +20,6 @@
     },
     {
       "name": "system.storage"
-    },
-    {
-      "name": "system.battery"
-    },
-    {
-      "name": "system.brightness"
     }
   ],
   "config": {
