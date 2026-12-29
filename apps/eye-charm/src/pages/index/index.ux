@@ -3,13 +3,15 @@
     <!-- styleの変数が1つ変わるとその要素のstyle全体が再解析される。
          1部品につき変数は1つにまとめる。
          毎フレーム動かすのは .rig だけにし、中身は表情が変わった時だけ更新する。
+         show で隠した部品も毎コマ配置計算されて重い。使わない部品は if で作らない。
+         ただし目とハイライトは作り直すと重なり順が崩れるので、常に置いて大きさ0で隠す。
          位置は margin で動かす。transition-property: all なら margin はOS側が毎コマ補間する
          （left/top や margin-left 個別指定は補間されない。Vela 5.0 エミュレータで確認）。
          CSS transition と left/top の高頻度更新は併用しない（v1.1.2 で実機がフリーズ）。 -->
 
     <!-- DeskBot LED Dot -->
     <div
-      show="{{ showLed }}"
+      if="{{ showLed }}"
       class="abs led"
       style="{{ ledBox }}"
     ></div>
@@ -17,51 +19,49 @@
     <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }} {{ native ? 'glide' : '' }}" style="{{ rigPos }}">
     <!-- Left Eye -->
     <div
-      show="{{ showBaseEyes }}"
       class="abs eye {{ native ? 'morph' : '' }}"
       style="{{ eyeL }}"
     ></div>
 
     <!-- Right Eye -->
     <div
-      show="{{ showBaseEyes }}"
       class="abs eye {{ native ? 'morph' : '' }}"
       style="{{ eyeR }}"
     ></div>
 
     <!-- Catchlight Glints (DeskBot & Keychain only) -->
     <div
-      show="{{ showGlint }}"
+      if="{{ showGlint }}"
       class="abs glint"
       style="{{ glintL }}"
     ></div>
     <div
-      show="{{ showGlint }}"
+      if="{{ showGlint }}"
       class="abs glint"
       style="{{ glintR }}"
     ></div>
 
-    <!-- Happy Crescent Lower Black Masks (show toggle only!) -->
+    <!-- Happy Crescent Lower Black Masks (only while happy) -->
     <div
-      show="{{ showHappy }}"
+      if="{{ showHappy }}"
       class="abs mask"
       style="{{ maskL }}"
     ></div>
     <div
-      show="{{ showHappy }}"
+      if="{{ showHappy }}"
       class="abs mask"
       style="{{ maskR }}"
     ></div>
 
     <!-- Diagonal Angry Masks -->
     <image
-      show="{{ showAngry }}"
+      if="{{ showAngry }}"
       class="abs"
       src="{{ diagLSrc }}"
       style="{{ lidL }}"
     ></image>
     <image
-      show="{{ showAngry }}"
+      if="{{ showAngry }}"
       class="abs"
       src="{{ diagRSrc }}"
       style="{{ lidR }}"
@@ -69,13 +69,13 @@
 
     <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > <) -->
     <image
-      show="{{ showSprites }}"
+      if="{{ showSprites }}"
       class="abs"
       src="{{ spLSrc }}"
       style="{{ spriteL }}"
     ></image>
     <image
-      show="{{ showSprites }}"
+      if="{{ showSprites }}"
       class="abs"
       src="{{ spRSrc }}"
       style="{{ spriteR }}"
@@ -83,19 +83,19 @@
 
     <!-- Keychain Cheeks -->
     <div
-      show="{{ showCheeks }}"
+      if="{{ showCheeks }}"
       class="abs cheek"
       style="{{ cheekL }}"
     ></div>
     <div
-      show="{{ showCheeks }}"
+      if="{{ showCheeks }}"
       class="abs cheek"
       style="{{ cheekR }}"
     ></div>
 
     <!-- Keychain Mouth -->
     <image
-      show="{{ showMouth }}"
+      if="{{ showMouth }}"
       class="abs"
       src="{{ mouthSrc }}"
       style="{{ mouthBox }}"
@@ -109,7 +109,7 @@
     <div class="zone-bot" onclick="toggleHud"></div>
 
     <!-- Auto-Hiding Control Dock (Shown immediately on boot with EXIT ready!) -->
-    <div show="{{ showHud }}" class="hud-dock">
+    <div if="{{ showHud }}" class="hud-dock">
       <text class="hud-status" onclick="toggleMode">{{ hudStatus }}</text>
 
       <div class="hud-row">
@@ -146,12 +146,15 @@ import storage from "@system.storage"
 // 単一タイマー構成。再帰 setTimeout 1本だけで動かし、起動1秒後に開始する。
 // 描画が遅れたら間隔を自動で広げ、タッチ処理の時間を必ず残す。
 // ============================================================================
-var DELAY_MIN = 28
+var DELAY_MIN = 16
 var DELAY_MAX = 90
-var DELAY_START = 60
+var DELAY_START = 40
 var DELAY_IDLE = 100
-// ネイティブ補間時: JSは行き先を渡すだけなので間隔は粗くてよい
+// ネイティブ補間時: 傾きはセンサー値が届いた瞬間に反映する（wake）。
+// ループは視線・まばたき・跳ねのためだけに回す。
 var DELAY_NATIVE = 100
+var DELAY_BOUNCE = 45
+var PUSH_MIN = 40
 var DELAY_NATIVE_IDLE = 400
 // 箱の座標は負にもなるので、原点を左上に40pxずらして margin を常に正にする
 var RIG_OFF = 40
@@ -225,6 +228,8 @@ var S = {
   native: true,
   wait: 0,
   lateCount: 0,
+  accMs: 0,
+  accGap: 0,
   guardAt: 0,
   wakeU: 0,
   wakeV: 0
@@ -277,7 +282,6 @@ export default {
     mouthBox: "",
 
     showLed: false,
-    showBaseEyes: true,
     showGlint: false,
     showHappy: false,
     showAngry: false,
@@ -448,7 +452,7 @@ export default {
         S.accErr = "EX"
       }
     }
-    trySub("ui", "game")
+    trySub("game", "ui")
   },
 
   onAccel(ret) {
@@ -456,8 +460,14 @@ export default {
     var ay = Number(ret.y) || 0
     var az = Number(ret.z) || 0
     S.accLive = true
-    S.fAx = S.fAx * 0.35 + ax * 0.65
-    S.fAy = S.fAy * 0.35 + ay * 0.65
+    // 届く間隔が変わっても効き方が同じになるよう、経過時間から平滑化の強さを決める
+    var t = Date.now()
+    var gap = clamp(t - S.accMs, 1, 200)
+    S.accMs = t
+    S.accGap += (gap - S.accGap) * 0.1
+    var k = 1 - Math.exp(-gap / 25)
+    S.fAx += (ax - S.fAx) * k
+    S.fAy += (ay - S.fAy) * k
 
     var mag = Math.sqrt(ax * ax + ay * ay + az * az)
     var dMag = Math.abs(mag - S.prevMag)
@@ -475,7 +485,7 @@ export default {
         S.moodEndMs = now + 2600
         this.queueVibe([0, 120, 250])
       }
-      this.wake()
+      this.wake(true)
     } else if (Math.abs(S.fAx - S.wakeU) + Math.abs(S.fAy - S.wakeV) > 0.12) {
       this.wake()
     }
@@ -506,7 +516,7 @@ export default {
     S.bounceVv -= 280
     S.gazeU = 0; S.gazeV = -0.3; S.gazeHold = 2.0
     this.queueVibe([0, 110, 220])
-    this.wake()
+    this.wake(true)
   },
 
   onPokeTap() {
@@ -534,13 +544,13 @@ export default {
       S.bounceVu += away * 260
       this.queueVibe([0, 130])
     }
-    this.wake()
+    this.wake(true)
   },
 
   toggleHud() {
     this.showHud = !this.showHud
     if (this.showHud) S.hudHideAt = Date.now() + 5500
-    this.wake()
+    this.wake(true)
   },
 
   setRoboEye()  { S.skin = 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
@@ -578,6 +588,7 @@ export default {
     if (S.native) {
       // 次の予定（視線・まばたき）まで寝る
       wait = S.idle ? clamp(Math.min(S.gazeHold, S.blinkLeft) * 1000, DELAY_NATIVE, DELAY_NATIVE_IDLE) : DELAY_NATIVE
+      if (Math.abs(S.bounceU) + Math.abs(S.bounceV) > 1 || S.mood === "dizzy") wait = DELAY_BOUNCE
       if (S.blinkCloseLeft > 0) wait = Math.min(wait, S.blinkCloseLeft * 1000 + 5)
     } else {
       wait = S.idle ? DELAY_IDLE : S.delay
@@ -599,8 +610,10 @@ export default {
     }, wait)
   },
 
-  wake() {
-    if (!S.idle || !S.loopId) return
+  // now=true は操作への反応。待たずに今すぐ描く
+  wake(now) {
+    if (!S.loopId) return
+    if (!now && !(S.native ? Date.now() - S.lastMs >= PUSH_MIN : S.idle)) return
     S.idle = false
     clearTimeout(S.loopId)
     S.loopId = null
@@ -671,7 +684,7 @@ export default {
     // Fast snappy glide toward target
     var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -maxU - 0.1, maxU + 0.1)
     var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -maxV - 0.1, maxV + 0.1)
-    var follow = S.native ? 1 : 1 - Math.exp(-dt / 0.055)
+    var follow = S.native ? 1 : 1 - Math.exp(-dt / 0.03)
     S.curU += (tU - S.curU) * follow
     S.curV += (tV - S.curV) * follow
 
@@ -777,7 +790,7 @@ export default {
   updateHud() {
     var nm = S.skin === 0 ? "Robo" : (S.skin === 1 ? "Desk" : "Keych")
     var info = S.accLive ? (" X" + S.fAx.toFixed(1) + " Y" + S.fAy.toFixed(1)) : (" " + S.accErr)
-    setIf(this, "hudStatus", nm + (S.native ? " NATIVE" : " " + S.fps + "fps") + info)
+    setIf(this, "hudStatus", nm + (S.native ? " NATIVE" : " " + S.fps + "fps") + " " + Math.round(S.accGap) + "ms" + info)
   },
 
   // 座標はすべて .rig の中の相対位置
@@ -830,11 +843,10 @@ export default {
       setIf(this, "ledBox", (isLand ? "left: 180px; top: 255px;" : "left: 101px; top: 120px;") + " background-color: " + ledCol + ";")
     }
 
-    setIf(this, "showBaseEyes", !useSprites)
     setIf(this, "showSprites", useSprites)
     setIf(this, "showAngry", !useSprites && S.mood === "angry")
     setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
-    setIf(this, "showGlint", !useSprites && !isRobo && !isBlinking)
+    setIf(this, "showGlint", !isRobo)
 
     if (!useSprites) {
       var eL = toScr(-half, 0, wL, hL)
@@ -846,9 +858,11 @@ export default {
       setIf(this, "eyeL", glideCss(eL) + skinCss)
       setIf(this, "eyeR", glideCss(eR) + skinCss)
 
-      if (!isRobo && !isBlinking) {
-        var gL = toScr(-half - bw * 0.18, -bh * 0.22, 10, 10)
-        var gR = toScr(half - bw * 0.18, -bh * 0.22, 10, 10)
+      if (!isRobo) {
+        // まばたき中は部品を消さず大きさ0にする（作り直しを避ける）
+        var gs = isBlinking ? 0 : 10
+        var gL = toScr(-half - bw * 0.18, -bh * 0.22, gs, gs)
+        var gR = toScr(half - bw * 0.18, -bh * 0.22, gs, gs)
         setIf(this, "glintL", boxCss(gL))
         setIf(this, "glintR", boxCss(gR))
       }
@@ -869,6 +883,14 @@ export default {
         setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
       }
     } else {
+      var none = glideCss({ x: rig.cx, y: rig.cy, w: 0, h: 0 })
+      setIf(this, "eyeL", none)
+      setIf(this, "eyeR", none)
+      if (!isRobo) {
+        var off = "left: 0px; top: 0px; width: 0px; height: 0px;"
+        setIf(this, "glintL", off)
+        setIf(this, "glintR", off)
+      }
       var sL = toScr(-half, 0, 64, 64)
       var sR = toScr(half, 0, 64, 64)
       addBox(sL, 12)
@@ -929,10 +951,10 @@ export default {
   top: -40px;
 }
 
-/* 更新間隔(100ms)より少し長くし、次の行き先へ途切れずつなぐ */
+/* 反応を優先して短く。次の行き先が来たら途中から続きを補間する */
 .glide {
   transition-property: all;
-  transition-duration: 150ms;
+  transition-duration: 80ms;
   transition-timing-function: linear;
 }
 
