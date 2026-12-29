@@ -3,6 +3,8 @@
     <!-- styleの変数が1つ変わるとその要素のstyle全体が再解析される。
          1部品につき変数は1つにまとめる。
          毎フレーム動かすのは .rig だけにし、中身は表情が変わった時だけ更新する。
+         位置は margin で動かす。transition-property: all なら margin はOS側が毎コマ補間する
+         （left/top や margin-left 個別指定は補間されない。Vela 5.0 エミュレータで確認）。
          CSS transition と left/top の高頻度更新は併用しない（v1.1.2 で実機がフリーズ）。 -->
 
     <!-- DeskBot LED Dot -->
@@ -12,18 +14,18 @@
       style="{{ ledBox }}"
     ></div>
 
-    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }}" style="{{ rigPos }}">
+    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }} {{ native ? 'glide' : '' }}" style="{{ rigPos }}">
     <!-- Left Eye -->
     <div
       show="{{ showBaseEyes }}"
-      class="abs"
+      class="abs eye {{ native ? 'morph' : '' }}"
       style="{{ eyeL }}"
     ></div>
 
     <!-- Right Eye -->
     <div
       show="{{ showBaseEyes }}"
-      class="abs"
+      class="abs eye {{ native ? 'morph' : '' }}"
       style="{{ eyeR }}"
     ></div>
 
@@ -108,7 +110,7 @@
 
     <!-- Auto-Hiding Control Dock (Shown immediately on boot with EXIT ready!) -->
     <div show="{{ showHud }}" class="hud-dock">
-      <text class="hud-status">{{ hudStatus }}</text>
+      <text class="hud-status" onclick="toggleMode">{{ hudStatus }}</text>
 
       <div class="hud-row">
         <div class="btn3 {{ skin === 0 ? 'btn-active-r' : 'btn-dim' }}" onclick="setRoboEye">
@@ -148,6 +150,12 @@ var DELAY_MIN = 28
 var DELAY_MAX = 90
 var DELAY_START = 60
 var DELAY_IDLE = 100
+// ネイティブ補間時: JSは行き先を渡すだけなので間隔は粗くてよい
+var DELAY_NATIVE = 100
+var DELAY_NATIVE_IDLE = 400
+// 箱の座標は負にもなるので、原点を左上に40pxずらして margin を常に正にする
+var RIG_OFF = 40
+var GUARD_KEY = "eyecharm_guard"
 
 // .rig の中での顔の中心（.rig-p / .rig-l のサイズと対応）
 var RIG_P = { cx: 74, cy: 50 }
@@ -214,6 +222,10 @@ var S = {
   rigX: -999,
   rigY: -999,
   idle: false,
+  native: true,
+  wait: 0,
+  lateCount: 0,
+  guardAt: 0,
   wakeU: 0,
   wakeV: 0
 }
@@ -233,8 +245,14 @@ function boxCss(q) {
   return "left: " + q.x + "px; top: " + q.y + "px; width: " + q.w + "px; height: " + q.h + "px;"
 }
 
+// 補間させたい部品用。left/top の代わりに margin で置く
+function glideCss(q) {
+  return "margin-left: " + q.x + "px; margin-top: " + q.y + "px; width: " + q.w + "px; height: " + q.h + "px;"
+}
+
 export default {
   private: {
+    native: true,
     skin: 0,
     orient: 0,
     orientLabel: "縦 212x520",
@@ -291,8 +309,11 @@ export default {
       if (!S.alive) return
       S.lastMs = Date.now()
       S.delay = DELAY_START
-      self.startSensor()
-      self.scheduleTick()
+      self.armGuard(function () {
+        if (!S.alive) return
+        self.startSensor()
+        self.scheduleTick()
+      })
     }, 1000)
   },
 
@@ -321,10 +342,56 @@ export default {
 
   stopEngine() {
     S.alive = false
+    this.disarmGuard()
     if (S.bootId) { clearTimeout(S.bootId); S.bootId = null }
     if (S.loopId) { clearTimeout(S.loopId); S.loopId = null }
     S.vibeQueue = []
     try { sensor.unsubscribeAccelerometer() } catch (e) {}
+  },
+
+  // 前回、開いた直後に固まって終わっていたら安全な方式で始める。
+  // 印を付けてから動かし、数秒動き続けたら消す。
+  armGuard(onReady) {
+    var self = this
+    var ready = false
+    var done = function () {
+      if (ready) return
+      ready = true
+      if (S.bootId) { clearTimeout(S.bootId); S.bootId = null }
+      onReady()
+    }
+    // ストレージが応答しなくても必ず起動する
+    S.bootId = setTimeout(done, 800)
+    var go = function (val) {
+      if (val === "armed") self.useSafeMode()
+      if (S.native) {
+        S.guardAt = Date.now() + 6000
+        try {
+          storage.set({ key: GUARD_KEY, value: "armed", complete: function () { done() } })
+          return
+        } catch (e) {}
+      }
+      done()
+    }
+    try {
+      storage.get({
+        key: GUARD_KEY,
+        success: function (val) { go(val) },
+        fail: function () { go("") }
+      })
+    } catch (e) { go("") }
+  },
+
+  disarmGuard() {
+    if (!S.guardAt) return
+    S.guardAt = 0
+    try { storage.set({ key: GUARD_KEY, value: "ok" }) } catch (e) {}
+  },
+
+  useSafeMode() {
+    S.native = false
+    this.native = false
+    S.delay = DELAY_START
   },
 
   loadPrefs() {
@@ -481,6 +548,22 @@ export default {
   setKeychain() { S.skin = 2; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
   toggleOrient(){ S.orient = S.orient === 0 ? 1 : 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
 
+  // 状態表示のタップで、ネイティブ補間と安全な方式を切り替える
+  toggleMode() {
+    if (S.native) {
+      this.useSafeMode()
+    } else {
+      S.native = true
+      this.native = true
+      S.lateCount = 0
+      S.guardAt = Date.now() + 6000
+      try { storage.set({ key: GUARD_KEY, value: "armed" }) } catch (e) {}
+    }
+    this.vibeOnce()
+    S.hudHideAt = Date.now() + 5000
+    this.updateHud()
+  },
+
   exitApp() {
     this.stopEngine()
     try { app.terminate() } catch (e) {}
@@ -491,13 +574,26 @@ export default {
     if (!S.alive) return
     var self = this
     // 顔が止まっている間は処理を間引く。動き出しは onAccel と操作が wake() で起こす
-    var wait = S.idle ? DELAY_IDLE : S.delay
+    var wait
+    if (S.native) {
+      // 次の予定（視線・まばたき）まで寝る
+      wait = S.idle ? clamp(Math.min(S.gazeHold, S.blinkLeft) * 1000, DELAY_NATIVE, DELAY_NATIVE_IDLE) : DELAY_NATIVE
+      if (S.blinkCloseLeft > 0) wait = Math.min(wait, S.blinkCloseLeft * 1000 + 5)
+    } else {
+      wait = S.idle ? DELAY_IDLE : S.delay
+    }
     S.schedAt = Date.now()
     S.loopId = setTimeout(function () {
       S.loopId = null
       if (!S.alive) return
       var late = Date.now() - S.schedAt - wait
-      S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
+      if (S.native) {
+        // 描画が追いつかない状態が続いたら、固まる前に安全な方式へ切り替える
+        S.lateCount = late > 150 ? S.lateCount + 1 : 0
+        if (S.lateCount >= 4) self.useSafeMode()
+      } else {
+        S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
+      }
       self.tick()
       self.scheduleTick()
     }, wait)
@@ -508,7 +604,7 @@ export default {
     S.idle = false
     clearTimeout(S.loopId)
     S.loopId = null
-    S.lastMs = Math.max(S.lastMs, Date.now() - S.delay)
+    if (!S.native) S.lastMs = Math.max(S.lastMs, Date.now() - S.delay)
     this.tick()
     this.scheduleTick()
   },
@@ -517,7 +613,8 @@ export default {
     var now = Date.now()
     var dt = (now - S.lastMs) / 1000
     S.lastMs = now
-    dt = clamp(dt, 0.001, 0.12)
+    dt = clamp(dt, 0.001, S.native ? 0.5 : 0.12)
+    if (S.guardAt && now >= S.guardAt) this.disarmGuard()
 
     S.fpsCount++
     if (now - S.fpsAt >= 500) {
@@ -574,15 +671,19 @@ export default {
     // Fast snappy glide toward target
     var tU = clamp(S.gazeU * 0.7 + imuU * 1.15, -maxU - 0.1, maxU + 0.1)
     var tV = clamp(S.gazeV * 0.7 + imuV * 1.15, -maxV - 0.1, maxV + 0.1)
-    var follow = 1 - Math.exp(-dt / 0.055)
+    var follow = S.native ? 1 : 1 - Math.exp(-dt / 0.055)
     S.curU += (tU - S.curU) * follow
     S.curV += (tV - S.curV) * follow
 
     // Elastic spring bounce for taps/laugh
-    S.bounceVu += (-S.bounceU * 150 - S.bounceVu * 10) * dt
-    S.bounceU = clamp(S.bounceU + S.bounceVu * dt, -34, 34)
-    S.bounceVv += (-S.bounceV * 150 - S.bounceVv * 10) * dt
-    S.bounceV = clamp(S.bounceV + S.bounceVv * dt, -42, 42)
+    var steps = S.native ? 4 : 1
+    var h = Math.min(dt, 0.12) / steps
+    for (var i = 0; i < steps; i++) {
+      S.bounceVu += (-S.bounceU * 150 - S.bounceVu * 10) * h
+      S.bounceU = clamp(S.bounceU + S.bounceVu * h, -34, 34)
+      S.bounceVv += (-S.bounceV * 150 - S.bounceVv * 10) * h
+      S.bounceV = clamp(S.bounceV + S.bounceVv * h, -42, 42)
+    }
 
     // Blink state machine (2-step crisp RoboEyes blink!)
     if (S.blinkCloseLeft > 0) {
@@ -619,7 +720,7 @@ export default {
   // 毎フレーム: 箱の位置だけ。中身は見た目が変わった時だけ作り直す。
   renderFrame() {
     var isLand = (S.orient === 1)
-    if (S.mood === "surprised" || S.mood === "dizzy") S.wide = 0
+    if (S.mood === "surprised" || S.mood === "dizzy" || S.mood === "angry") S.wide = 0
     else if (S.curU < -0.45) S.wide = -1
     else if (S.curU > 0.45) S.wide = 1
     else if (Math.abs(S.curU) < 0.3) S.wide = 0
@@ -670,13 +771,13 @@ export default {
     if (Math.abs(x - S.rigX) < 2 && Math.abs(y - S.rigY) < 2) return
     S.rigX = Math.round(x)
     S.rigY = Math.round(y)
-    setIf(this, "rigPos", "left: " + S.rigX + "px; top: " + S.rigY + "px;")
+    setIf(this, "rigPos", "margin-left: " + (S.rigX + RIG_OFF) + "px; margin-top: " + (S.rigY + RIG_OFF) + "px;")
   },
 
   updateHud() {
     var nm = S.skin === 0 ? "Robo" : (S.skin === 1 ? "Desk" : "Keych")
     var info = S.accLive ? (" X" + S.fAx.toFixed(1) + " Y" + S.fAy.toFixed(1)) : (" " + S.accErr)
-    setIf(this, "hudStatus", nm + " " + S.fps + "fps" + info)
+    setIf(this, "hudStatus", nm + (S.native ? " NATIVE" : " " + S.fps + "fps") + info)
   },
 
   // 座標はすべて .rig の中の相対位置
@@ -742,8 +843,8 @@ export default {
       addBox(toScr(-half, 0, wL, bh + 14), rad)
       addBox(toScr(half, 0, wR, bh + 14), rad)
       var skinCss = " border-radius: " + (isBlinking ? 5 : rad) + "px; background-color: " + col + ";"
-      setIf(this, "eyeL", boxCss(eL) + skinCss)
-      setIf(this, "eyeR", boxCss(eR) + skinCss)
+      setIf(this, "eyeL", glideCss(eL) + skinCss)
+      setIf(this, "eyeR", glideCss(eR) + skinCss)
 
       if (!isRobo && !isBlinking) {
         var gL = toScr(-half - bw * 0.18, -bh * 0.22, 10, 10)
@@ -824,6 +925,26 @@ export default {
 
 .rig {
   position: absolute;
+  left: -40px;
+  top: -40px;
+}
+
+/* 更新間隔(100ms)より少し長くし、次の行き先へ途切れずつなぐ */
+.glide {
+  transition-property: all;
+  transition-duration: 150ms;
+  transition-timing-function: linear;
+}
+
+.eye {
+  left: 0px;
+  top: 0px;
+}
+
+.morph {
+  transition-property: all;
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
 }
 
 .rig-p {
@@ -903,9 +1024,11 @@ export default {
 }
 
 .hud-status {
+  width: 174px;
+  height: 26px;
   font-size: 12px;
   color: #94a3b8;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
   text-align: center;
 }
 
