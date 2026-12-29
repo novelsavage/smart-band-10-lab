@@ -7,17 +7,11 @@
       style="left: {{ ledX }}px; top: {{ ledY }}px; width: 10px; height: 10px; border-radius: 5px; background-color: {{ ledColor }};"
     ></div>
 
-    <!-- NATIVE 60FPS SPACER STAGE: JS updates at ~5Hz, LVGL C engine smoothly eases at 60fps! -->
-    <div class="stage">
-      <!-- Vertical native-transition spacer (moves face along Y at 60fps!) -->
-      <div class="sp-y" style="height: {{ padY }}px;"></div>
-
-      <div class="row-wrap">
-        <!-- Horizontal native-transition spacer (moves face along X at 60fps!) -->
-        <div class="sp-x" style="width: {{ padX }}px;"></div>
-
-        <!-- Compact Face Box -->
-        <div class="face-box" style="width: {{ boxW }}px; height: {{ boxH }}px;">
+    <!-- HYBRID ENGINE: position:absolute (2 ints rigX/rigY @25fps) + native 60fps transition on eye size/blink/smile! -->
+    <div
+      class="face-box"
+      style="left: {{ rigX }}px; top: {{ rigY }}px; width: {{ boxW }}px; height: {{ boxH }}px;"
+    >
           <!-- Left Eye Slot (Flex centered -> height transition blinks symmetrically to center!) -->
           <div
             show="{{ showBaseEyes }}"
@@ -123,8 +117,6 @@
             src="{{ mouthSrc }}"
             style="left: {{ mX }}px; top: {{ mY }}px; width: {{ mW }}px; height: {{ mH }}px;"
           ></image>
-        </div>
-      </div>
     </div>
 
     <!-- Full-screen Touch Zones (Ultra-snappy because JS runs only ~5Hz!) -->
@@ -196,13 +188,16 @@ var S = {
   orient: 0,     // 0=Portrait, 1=Landscape
   stayOn: false,
 
-  // Smooth low-pass IMU (sampled via proven "game" mode, pushed to UI only every 170ms!)
+  // Smooth low-pass IMU + 25fps position smoothing (only 2 ints rigX/rigY move!)
   ax: 0, ay: 0, az: 9.8,
   fAx: 0, fAy: 0,
   accLive: false,
   accErr: "",
   prevMag: 9.8,
   imuU: 0, imuV: 0,
+  curU: 0, curV: 0,
+  moveTimer: null,
+  lastMoveMs: 0,
 
   // Crisp Saccade & Fixation (hold still -> snap fast -> hold!)
   gazeU: 0, gazeV: 0,
@@ -250,9 +245,9 @@ export default {
     ledX: 101, ledY: 118,
     ledColor: "#22c55e",
 
-    // Native 60fps Transition Spacers (ONLY 2 ints move the whole face smoothly!)
-    padX: 30,
-    padY: 196,
+    // Moving Face Box (proven position:absolute: ONLY 2 ints updated at 25fps!)
+    rigX: 30,
+    rigY: 196,
     boxW: 152,
     boxH: 132,
 
@@ -303,6 +298,7 @@ export default {
     this.startSensor()
     this.startBatteryPoll()
     this.startBrainLoop()
+    this.scheduleMoveTick()
     this.scheduleNextBlink()
     this.scheduleHudHide(3000)
   },
@@ -316,7 +312,9 @@ export default {
   onShow() {
     if (!S.alive) {
       S.alive = true
+      S.lastMoveMs = Date.now()
       this.startBrainLoop()
+      this.scheduleMoveTick()
       this.scheduleNextBlink()
     }
     if (S.stayOn) this.applyKeepScreen(true)
@@ -333,6 +331,7 @@ export default {
 
   clearTimers() {
     if (S.brainTimer) { clearInterval(S.brainTimer); S.brainTimer = null }
+    if (S.moveTimer) { clearTimeout(S.moveTimer); S.moveTimer = null }
     if (S.blinkTimer) { clearTimeout(S.blinkTimer); S.blinkTimer = null }
     if (S.blinkEndTimer) { clearTimeout(S.blinkEndTimer); S.blinkEndTimer = null }
     if (S.dizzyTimer) { clearInterval(S.dizzyTimer); S.dizzyTimer = null }
@@ -781,7 +780,51 @@ export default {
   triggerLaugh(){ this.hideHud(); this.runLaughShake() },
   exitApp()     { this.cleanup(); try { app.terminate() } catch (e) {} },
 
-  // --- Push Target State -> LVGL C Engine Smoothly Transitions at 60FPS! ---
+  // --- Ultra-light 25fps Position Loop (writes ONLY 2 ints: rigX, rigY!) ---
+  scheduleMoveTick() {
+    if (!S.alive) return
+    var self = this
+    S.moveTimer = setTimeout(function () {
+      if (!S.alive) return
+      self.moveStep()
+      self.scheduleMoveTick()
+    }, 40)
+  },
+
+  moveStep() {
+    var isLand = (S.orient === 1)
+    // Target normalized U/V from IMU tilt + autonomous saccade
+    var rawU, rawV
+    if (!isLand) {
+      rawU = clamp(-S.fAx / 4.2, -1.15, 1.15)
+      rawV = clamp(S.fAy / 4.2, -1.15, 1.15)
+    } else {
+      rawU = clamp(S.fAy / 4.2, -1.15, 1.15)
+      rawV = clamp(S.fAx / 4.2, -1.15, 1.15)
+    }
+    S.imuU = rawU
+    S.imuV = rawV
+
+    var targetU = clamp(S.gazeU * 0.65 + S.imuU * 1.15, -1.25, 1.25)
+    var targetV = clamp(S.gazeV * 0.65 + S.imuV * 1.15, -1.25, 1.25)
+
+    // Silky exponential glide toward target
+    S.curU += (targetU - S.curU) * 0.34
+    S.curV += (targetV - S.curV) * 0.34
+
+    var rX, rY
+    if (!isLand) {
+      rX = Math.round(clamp(30 + S.curU * 30 + S.joltU, 0, 60))
+      rY = Math.round(clamp(196 + S.curV * 94 + S.joltV, 88, 304))
+    } else {
+      rX = Math.round(clamp(38 - S.curV * 34 - S.joltV, 2, 74))
+      rY = Math.round(clamp(162 + S.curU * 102 + S.joltU, 44, 280))
+    }
+    setIf(this, "rigX", rX)
+    setIf(this, "rigY", rY)
+  },
+
+  // --- Push Mood & 60fps Eye Shape Changes (runs at ~5.8Hz & on events) ---
   renderNow() {
     var isLand = (S.orient === 1)
     var isRobo = (S.skin === 0)
@@ -789,20 +832,9 @@ export default {
     var isKey  = (S.skin === 2)
     var d = this.getBaseEyeDims()
 
-    // Combined target gaze + smoothed IMU tilt + macro jolt (BIG expressive travel!)
     var totU = clamp(S.gazeU * 0.65 + S.imuU * 1.15, -1.25, 1.25)
-    var totV = clamp(S.gazeV * 0.65 + S.imuV * 1.15, -1.25, 1.25)
-
-    var pX, pY
-    if (!isLand) {
-      pX = Math.round(clamp(30 + totU * 28 + S.joltU, 2, 58))
-      pY = Math.round(clamp(196 + totV * 86 + S.joltV, 96, 296))
-    } else {
-      pX = Math.round(clamp(38 - totV * 30 - S.joltV, 4, 72))
-      pY = Math.round(clamp(162 + totU * 96 + S.joltU, 52, 272))
-    }
-    setIf(this, "padX", pX)
-    setIf(this, "padY", pY)
+    // Also snap position immediately for instant tap/jolt responsiveness
+    this.moveStep()
 
     // RoboEyes 'Curious' Outer-Eye Perspective Expansion + Blink + Surprised + Sleepy!
     // All animated natively at 60fps via CSS transition on width/height!
@@ -888,35 +920,8 @@ export default {
   position: relative;
 }
 
-.stage {
-  width: 212px;
-  height: 520px;
-  flex-direction: column;
-}
-
-/* Native C-level 60fps easing spacers (160ms synced to 170ms push = zero cancel!) */
-.sp-y {
-  width: 212px;
-  transition-property: height;
-  transition-duration: 160ms;
-  transition-timing-function: ease-out;
-}
-
-.row-wrap {
-  width: 212px;
-  flex-direction: row;
-  align-items: flex-start;
-}
-
-.sp-x {
-  height: 10px;
-  transition-property: width;
-  transition-duration: 160ms;
-  transition-timing-function: ease-out;
-}
-
 .face-box {
-  position: relative;
+  position: absolute;
 }
 
 .eye-slot {
