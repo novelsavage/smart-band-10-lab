@@ -5,6 +5,7 @@
          毎フレーム動かすのは .rig だけにし、中身は表情が変わった時だけ更新する。
          show で隠した部品も毎コマ配置計算されて重い。使わない部品は if で作らない。
          ただし目とハイライトは作り直すと重なり順が崩れるので、常に置いて大きさ0で隠す。
+         メニュー(hud-dock)は例外。開くたびに作り直さないよう show で出し入れする（CPU負荷は1割弱増える）。
          位置は margin で動かす。transition-property: all なら margin はOS側が毎コマ補間する
          （left/top や margin-left 個別指定は補間されない。Vela 5.0 エミュレータで確認）。
          CSS transition と left/top の高頻度更新は併用しない（v1.1.2 で実機がフリーズ）。 -->
@@ -16,28 +17,28 @@
       style="{{ ledBox }}"
     ></div>
 
-    <div class="rig {{ orient === 1 ? 'rig-l' : 'rig-p' }} {{ native ? 'glide' : '' }}" style="{{ rigPos }}">
+    <div class="rig {{ glide ? 'glide' : 'snap' }}" style="{{ rigPos }}">
     <!-- Left Eye -->
     <div
-      class="abs eye {{ native ? 'morph' : '' }}"
+      class="abs eye {{ morph ? 'morph' : 'snap' }}"
       style="{{ eyeL }}"
     ></div>
 
     <!-- Right Eye -->
     <div
-      class="abs eye {{ native ? 'morph' : '' }}"
+      class="abs eye {{ morph ? 'morph' : 'snap' }}"
       style="{{ eyeR }}"
     ></div>
 
     <!-- Catchlight Glints (DeskBot & Keychain only) -->
     <div
       if="{{ showGlint }}"
-      class="abs glint"
+      class="abs glint {{ morph ? 'morph' : 'snap' }}"
       style="{{ glintL }}"
     ></div>
     <div
       if="{{ showGlint }}"
-      class="abs glint"
+      class="abs glint {{ morph ? 'morph' : 'snap' }}"
       style="{{ glintR }}"
     ></div>
 
@@ -109,7 +110,7 @@
     <div class="zone-bot" onclick="toggleHud"></div>
 
     <!-- Auto-Hiding Control Dock (Shown immediately on boot with EXIT ready!) -->
-    <div if="{{ showHud }}" class="hud-dock">
+    <div show="{{ showHud }}" class="hud-dock">
       <text class="hud-status" onclick="toggleMode">{{ hudStatus }}</text>
 
       <div class="hud-row">
@@ -160,14 +161,17 @@ var DELAY_NATIVE_IDLE = 400
 var RIG_OFF = 40
 var GUARD_KEY = "eyecharm_guard"
 
-// .rig の中での顔の中心（.rig-p / .rig-l のサイズと対応）
-var RIG_P = { cx: 74, cy: 50 }
-var RIG_L = { cx: 66, cy: 94 }
+// 部品を入れる箱 .rig の大きさと、その中での顔の中心
+var RIG_P = { cx: 74, cy: 50, size: "width: 148px; height: 116px;" }
+var RIG_L = { cx: 66, cy: 94, size: "width: 116px; height: 188px;" }
 
 // 画面は212x520で、両端が半径106の半円。顔はこの縁の内側だけを動く。
 var SCR_R = 106
 var SCR_STRAIGHT = 154
 var EDGE = 2
+// メニューの上端(370)の少し上。表示中に顔が裏へ入ると、毎コマ重ね描きになって重くちらつく
+var FLOOR_HUD = 106
+var FLOOR_NONE = 260
 
 var S = {
   alive: false,
@@ -222,10 +226,14 @@ var S = {
   wide: 0,
   faceKey: "",
   boxes: [],
+  floor: FLOOR_HUD,
+  shape: "",
+  snapMs: 0,
   rigX: -999,
   rigY: -999,
   idle: false,
   native: true,
+  glide: true,
   wait: 0,
   lateCount: 0,
   accMs: 0,
@@ -258,6 +266,8 @@ function glideCss(q) {
 export default {
   private: {
     native: true,
+    glide: true,
+    morph: false,
     skin: 0,
     orient: 0,
     orientLabel: "縦 212x520",
@@ -301,6 +311,8 @@ export default {
     S.prev = {}
     S.vibeQueue = []
     S.faceKey = ""
+    S.shape = ""
+    S.floor = FLOOR_HUD
     S.rigX = S.rigY = -999
     S.idle = false
     S.hudHideAt = Date.now() + 4500
@@ -395,6 +407,10 @@ export default {
   useSafeMode() {
     S.native = false
     this.native = false
+    // 固まった時の保険なので、OS側の補間も完全に止める
+    S.glide = false
+    setIf(this, "glide", false)
+    setIf(this, "morph", false)
     S.delay = DELAY_START
   },
 
@@ -428,6 +444,12 @@ export default {
   },
 
   syncLabels() {
+    if (this.orient !== S.orient) {
+      // 箱の大きさが変わる途中は目が欠けるので、向きを変える時も補間を切る（次のtickで戻す）
+      S.snapMs = Date.now()
+      S.rigX = -999
+      setIf(this, "glide", false)
+    }
     this.skin = S.skin
     this.orient = S.orient
     this.orientLabel = S.orient === 0 ? "縦 212x520" : "横 520x212"
@@ -561,10 +583,14 @@ export default {
   // 状態表示のタップで、ネイティブ補間と安全な方式を切り替える
   toggleMode() {
     if (S.native) {
-      this.useSafeMode()
+      S.native = false
+      this.native = false
+      S.delay = DELAY_START
+      this.disarmGuard()
     } else {
       S.native = true
       this.native = true
+      S.glide = true
       S.lateCount = 0
       S.guardAt = Date.now() + 6000
       try { storage.set({ key: GUARD_KEY, value: "armed" }) } catch (e) {}
@@ -630,7 +656,7 @@ export default {
     if (S.guardAt && now >= S.guardAt) this.disarmGuard()
 
     S.fpsCount++
-    if (now - S.fpsAt >= 500) {
+    if (now - S.fpsAt >= 1000) {
       S.fps = Math.round(S.fpsCount * 1000 / (now - S.fpsAt))
       S.fpsAt = now
       S.fpsCount = 0
@@ -687,6 +713,8 @@ export default {
     var follow = S.native ? 1 : 1 - Math.exp(-dt / 0.03)
     S.curU += (tU - S.curU) * follow
     S.curV += (tV - S.curV) * follow
+    var floor = this.showHud ? FLOOR_HUD : FLOOR_NONE
+    S.floor += (floor - S.floor) * follow
 
     // Elastic spring bounce for taps/laugh
     var steps = S.native ? 4 : 1
@@ -706,7 +734,7 @@ export default {
         if (S.doubleBlink) { S.doubleBlink = false; S.blinkLeft = 0.16 }
         else S.blinkLeft = 1.8 + Math.random() * 3.0
       }
-    } else if (S.mood === "normal" || S.mood === "happy" || S.mood === "angry") {
+    } else if (S.mood === "normal" || S.mood === "angry") {
       S.blinkLeft -= dt
       if (S.blinkLeft <= 0) {
         S.blinkCloseLeft = 0.13
@@ -721,12 +749,16 @@ export default {
     }
 
     this.renderFrame()
+    if (S.glide && now - S.snapMs > 60) {
+      setIf(this, "glide", true)
+      setIf(this, "morph", true)
+    }
 
     S.wakeU = S.fAx
     S.wakeV = S.fAy
     S.idle = !this.showHud && S.mood === "normal" && S.vibeQueue.length === 0 &&
       S.blinkCloseLeft <= 0 && S.blinkLeft > 0.1 && S.gazeHold > 0.1 &&
-      Math.abs(tU - S.curU) < 0.02 && Math.abs(tV - S.curV) < 0.02 &&
+      Math.abs(floor - S.floor) < 1 && Math.abs(tU - S.curU) < 0.02 && Math.abs(tV - S.curV) < 0.02 &&
       Math.abs(S.bounceU) + Math.abs(S.bounceV) < 0.5 && Math.abs(S.bounceVu) + Math.abs(S.bounceVv) < 5
   },
 
@@ -774,7 +806,7 @@ export default {
       var rr = SCR_R - EDGE - b.r
       var reach = SCR_STRAIGHT + Math.sqrt(Math.max(0, rr * rr - side * side))
       lo = Math.max(lo, -reach - b.y0 - b.r)
-      hi = Math.min(hi, reach - b.y1 + b.r)
+      hi = Math.min(hi, reach - b.y1 + b.r, S.floor - b.y1)
     }
     return { x: x, y: clamp(y, lo, hi) }
   },
@@ -784,13 +816,15 @@ export default {
     if (Math.abs(x - S.rigX) < 2 && Math.abs(y - S.rigY) < 2) return
     S.rigX = Math.round(x)
     S.rigY = Math.round(y)
-    setIf(this, "rigPos", "margin-left: " + (S.rigX + RIG_OFF) + "px; margin-top: " + (S.rigY + RIG_OFF) + "px;")
+    setIf(this, "rigPos", "margin-left: " + (S.rigX + RIG_OFF) + "px; margin-top: " + (S.rigY + RIG_OFF) + "px; " +
+      (S.orient === 1 ? RIG_L : RIG_P).size)
   },
 
   updateHud() {
     var nm = S.skin === 0 ? "Robo" : (S.skin === 1 ? "Desk" : "Keych")
-    var info = S.accLive ? (" X" + S.fAx.toFixed(1) + " Y" + S.fAy.toFixed(1)) : (" " + S.accErr)
-    setIf(this, "hudStatus", nm + (S.native ? " NATIVE" : " " + S.fps + "fps") + " " + Math.round(S.accGap) + "ms" + info)
+    // 1行に収まる長さにする。折り返すと文字が上下に動いてちらつく
+    var info = S.accLive ? "" : " " + S.accErr
+    setIf(this, "hudStatus", nm + (S.native ? " NATIVE" : (S.glide ? " " : " SAFE ") + S.fps + "fps") + " " + Math.round(S.accGap) + "ms" + info)
   },
 
   // 座標はすべて .rig の中の相対位置
@@ -826,6 +860,15 @@ export default {
     var isBlinking = S.blinkCloseLeft > 0
     var useSprites = (S.mood === "dizzy" || S.mood === "love" || S.mood === "laugh")
 
+    // 色や部品が入れ替わる時は補間を切って一度で変える。
+    // transition: all は色も補間するが、途中の色が壊れて紫や緑が出る（Vela 5.0 エミュレータで確認）。
+    var shape = S.skin + "|" + S.orient + "|" + useSprites
+    if (shape !== S.shape) {
+      S.shape = shape
+      S.snapMs = Date.now()
+      setIf(this, "morph", false)
+    }
+
     // RoboEyes 'curious' discrete outer-eye expansion (only 2 discrete sizes -> super fast!)
     var hL = bh, hR = bh, wL = bw, wR = bw
     if (isBlinking) {
@@ -848,23 +891,24 @@ export default {
     setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
     setIf(this, "showGlint", !isRobo)
 
+    // 角丸は短い辺の半分までに自動で収まるので、まばたき中も同じ値でよい
+    var skinCss = " border-radius: " + rad + "px; background-color: " + col + ";"
     if (!useSprites) {
       var eL = toScr(-half, 0, wL, hL)
       var eR = toScr(half, 0, wR, hR)
       // まばたきや目の拡大で位置がずれないよう、常に最大の高さで判定する
       addBox(toScr(-half, 0, wL, bh + 14), rad)
       addBox(toScr(half, 0, wR, bh + 14), rad)
-      var skinCss = " border-radius: " + (isBlinking ? 5 : rad) + "px; background-color: " + col + ";"
       setIf(this, "eyeL", glideCss(eL) + skinCss)
       setIf(this, "eyeR", glideCss(eR) + skinCss)
 
       if (!isRobo) {
-        // まばたき中は部品を消さず大きさ0にする（作り直しを避ける）
-        var gs = isBlinking ? 0 : 10
-        var gL = toScr(-half - bw * 0.18, -bh * 0.22, gs, gs)
-        var gR = toScr(half - bw * 0.18, -bh * 0.22, gs, gs)
-        setIf(this, "glintL", boxCss(gL))
-        setIf(this, "glintR", boxCss(gR))
+        // まばたき中は目の中心線へ縮める（目と同じ速さで動くので、目の外に浮かない）。
+        // 怒り顔ではまぶたの端に白い欠けが残るので消す
+        var gs = isBlinking || S.mood === "angry" ? 0 : 10
+        var gv = isBlinking ? 0 : -bh * 0.22
+        setIf(this, "glintL", glideCss(toScr(-half - bw * 0.18, gv, gs, gs)))
+        setIf(this, "glintR", glideCss(toScr(half - bw * 0.18, gv, gs, gs)))
       }
 
       if (S.mood === "happy" && !isBlinking) {
@@ -884,12 +928,11 @@ export default {
       }
     } else {
       var none = glideCss({ x: rig.cx, y: rig.cy, w: 0, h: 0 })
-      setIf(this, "eyeL", none)
-      setIf(this, "eyeR", none)
+      setIf(this, "eyeL", none + skinCss)
+      setIf(this, "eyeR", none + skinCss)
       if (!isRobo) {
-        var off = "left: 0px; top: 0px; width: 0px; height: 0px;"
-        setIf(this, "glintL", off)
-        setIf(this, "glintR", off)
+        setIf(this, "glintL", none)
+        setIf(this, "glintR", none)
       }
       var sL = toScr(-half, 0, 64, 64)
       var sR = toScr(half, 0, 64, 64)
@@ -969,14 +1012,10 @@ export default {
   transition-timing-function: ease-out;
 }
 
-.rig-p {
-  width: 148px;
-  height: 116px;
-}
-
-.rig-l {
-  width: 116px;
-  height: 188px;
+/* クラスを外すだけでは補間が止まらない（Vela 5.0 エミュレータで確認）。0msを明示して止める */
+.snap {
+  transition-property: all;
+  transition-duration: 0ms;
 }
 
 .abs {
@@ -990,6 +1029,8 @@ export default {
 }
 
 .glint {
+  left: 0px;
+  top: 0px;
   border-radius: 5px;
   background-color: #ffffff;
 }
@@ -1034,8 +1075,9 @@ export default {
 .hud-dock {
   position: absolute;
   left: 10px;
-  bottom: 24px;
+  top: 370px;
   width: 192px;
+  height: 126px;
   padding: 8px;
   border-radius: 26px;
   background-color: #111520;

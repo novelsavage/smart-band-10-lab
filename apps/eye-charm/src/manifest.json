@@ -1,8 +1,8 @@
 {
   "package": "com.novelsavage.band10.eyecharm",
   "name": "EyeCharm",
-  "versionName": "1.7.0",
-  "versionCode": 12,
+  "versionName": "1.7.1",
+  "versionCode": 13,
   "minPlatformVersion": 1000,
   "icon": "/common/logo.png",
   "deviceTypeList": [
