@@ -6,13 +6,13 @@
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent.parent / "src/common/img2"
+OUT = Path(__file__).resolve().parent.parent / "src/common/img3"
 N, SS, DV = 64, 8, 4
 # スキン: (色, 角丸, 縦向きの幅, 高さ, 横向きの幅, 高さ)
 SKINS = {
-    "r": ("#44f2ff", 15, 58, 72, 64, 74),
-    "b": ("#58b4ff", 28, 60, 82, 64, 86),
-    "c": ("#3ef2e3", 22, 56, 66, 64, 70),
+    "r": ("#00ff41", 15, 58, 72, 64, 74),
+    "b": ("#00ff41", 28, 60, 82, 64, 86),
+    "c": ("#00ff41", 22, 56, 66, 64, 70),
 }
 
 

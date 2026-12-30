@@ -272,9 +272,9 @@ export default {
     showCheeks: false,
     showMouth: false,
 
-    spLSrc: "/common/img2/sp_c_0.png",
-    spRSrc: "/common/img2/sp_c_0.png",
-    mouthSrc: "/common/img2/m_smile.png"
+    spLSrc: "/common/img3/sp_c_0.png",
+    spRSrc: "/common/img3/sp_c_0.png",
+    mouthSrc: "/common/img3/m_smile.png"
   },
 
   onInit() {
@@ -733,9 +733,9 @@ export default {
 
     // Base dimensions per skin
     var bw, bh, rad, col
-    if (isRobo) { bw = isLand ? 66 : 58; bh = isLand ? 74 : 72; rad = 15; col = "#44f2ff" }
-    else if (isDesk) { bw = isLand ? 72 : 60; bh = isLand ? 86 : 82; rad = 28; col = "#58b4ff" }
-    else { bw = isLand ? 64 : 56; bh = isLand ? 70 : 66; rad = 22; col = "#3ef2e3" }
+    if (isRobo) { bw = isLand ? 66 : 58; bh = isLand ? 74 : 72; rad = 15; col = "#00ff41" }
+    else if (isDesk) { bw = isLand ? 72 : 60; bh = isLand ? 86 : 82; rad = 28; col = "#00ff41" }
+    else { bw = isLand ? 64 : 56; bh = isLand ? 70 : 66; rad = 22; col = "#00ff41" }
 
     var gap = isLand ? 28 : 20
     // 顔の座標 (u=目の並ぶ方向, v=下方向) を箱の中の座標へ。横向きは90度回す。
@@ -819,18 +819,18 @@ export default {
       setIf(this, "spriteL", boxCss(sL))
       setIf(this, "spriteR", boxCss(sR))
       if (S.mood === "dizzy") {
-        var pfx = isDesk ? "/common/img2/sp_b_" : "/common/img2/sp_c_"
+        var pfx = isDesk ? "/common/img3/sp_b_" : "/common/img3/sp_c_"
         setIf(this, "spLSrc", pfx + S.spFrame + ".png")
         setIf(this, "spRSrc", pfx + ((4 - S.spFrame) % 4) + ".png")
       } else if (S.mood === "love") {
-        var hs = isLand ? "/common/img2/heart_r.png" : "/common/img2/heart.png"
+        var hs = isLand ? "/common/img3/heart_r.png" : "/common/img3/heart.png"
         setIf(this, "spLSrc", hs); setIf(this, "spRSrc", hs)
       } else if (S.mood === "angry") {
-        var ap = "/common/img2/an_" + (isRobo ? "r_" : (isDesk ? "b_" : "c_"))
+        var ap = "/common/img3/an_" + (isRobo ? "r_" : (isDesk ? "b_" : "c_"))
         var af = isLand ? "_r.png" : ".png"
         setIf(this, "spLSrc", ap + "l" + af); setIf(this, "spRSrc", ap + "r" + af)
       } else {
-        var cp = isDesk ? "/common/img2/ch_b_" : "/common/img2/ch_c_"
+        var cp = isDesk ? "/common/img3/ch_b_" : "/common/img3/ch_c_"
         var sf = isLand ? "_r.png" : ".png"
         setIf(this, "spLSrc", cp + "l" + sf); setIf(this, "spRSrc", cp + "r" + sf)
       }
@@ -853,7 +853,7 @@ export default {
       if (S.mood === "happy" || S.mood === "love" || S.mood === "laugh") mk = "m_happy"
       else if (S.mood === "angry" || S.mood === "dizzy") mk = "m_sad"
       else if (S.mood === "surprised") mk = "m_open"
-      setIf(this, "mouthSrc", "/common/img2/" + mk + (isLand ? "_r.png" : ".png"))
+      setIf(this, "mouthSrc", "/common/img3/" + mk + (isLand ? "_r.png" : ".png"))
     } else {
       setIf(this, "showMouth", false)
     }
@@ -989,15 +989,15 @@ export default {
 }
 
 .btn-active-r {
-  background-color: #0891b2;
+  background-color: #00801a;
 }
 
 .btn-active-b {
-  background-color: #2563eb;
+  background-color: #00801a;
 }
 
 .btn-active-c {
-  background-color: #0d9488;
+  background-color: #00801a;
 }
 
 .btn-exit {
