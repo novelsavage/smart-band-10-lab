@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ミューの文字盤 案3</title>
 <style>
-/*FONTS*/
-:root{--ink:#1d2a17;--sub:#51604a;--line:#b4c0ab;--moss:#4c6b1c;--snow:#f4f7f2}
+/*FONTS Dela Gothic One|Fredoka:wght@600|Barlow Condensed:wght@600*/
+:root{--ink:#1d2a17;--line:#b4c0ab;--moss:#4c6b1c}
 *{box-sizing:border-box}
 body{margin:0;background:#dfe5da;color:var(--ink);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}
 header{padding:20px 28px 16px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;border-bottom:1px solid var(--line)}
@@ -21,23 +21,20 @@ figcaption{margin-top:12px;font-weight:700;text-align:center}
 .band{--k:1;width:calc(236px*var(--k));height:calc(544px*var(--k));margin:auto}
 .band.real{--k:.294}
 .band>div{transform:scale(var(--k));transform-origin:0 0;width:236px;height:544px;padding:12px;border-radius:118px;background:#23271f}
-.f{position:relative;width:212px;height:520px;border-radius:106px;overflow:hidden;background:#000;color:var(--snow);line-height:1;font-feature-settings:"palt"}
-.f>*{position:absolute}
-.c{left:0;right:0;text-align:center;white-space:nowrap}
-.sp{left:0;top:184px;width:212px;height:336px;background-size:600% 500%}
-.big{top:82px;font-size:70px;font-weight:700}
-.dt{top:46px;font-size:20px;font-weight:700;color:#b4bcb0}
-.f svg{left:0;top:0;width:212px;height:150px}
+.f{position:relative;width:212px;height:520px;border-radius:106px;overflow:hidden;background:#000}
+.f>*{position:absolute;left:0}
+.sp{top:194px;width:212px;height:336px;background-size:600% 500%}
+.f svg{top:0;width:212px;height:220px}
+text{text-anchor:middle;fill:#f4f7f2}
+.date{fill:#c3cbbf}
 .aod .sp{filter:brightness(.25) saturate(.6)}
-.aod .big,.aod .dt{opacity:.55}
-.aod svg{opacity:.45}
-.how{max-width:760px;margin:0 auto;padding:4px 28px 40px}
-.how h2{font-size:16px;font-weight:900;margin:0 0 2px}
-.how p{margin:0 0 10px;color:var(--sub)}
-#strip{display:flex;flex-wrap:wrap;gap:6px}
-#strip div{width:58px;background:#000;border:2px solid #000;color:#8f988a;font-size:12px;line-height:1;text-align:center;padding:5px 0 6px;font-variant-numeric:tabular-nums}
-#strip svg{display:block;width:46px;height:52px;margin:0 auto 3px}
-#strip .on{border-color:#a9d14e;color:#fff}
+.aod svg{opacity:.5}
+.how{padding:4px 28px 40px}
+.how h2{font-size:16px;font-weight:900;margin:0 0 10px;text-align:center}
+#fonts{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+#fonts button{width:160px;padding:0 0 9px;font:inherit;font-weight:700;color:#e8ece4;background:#000;border:3px solid #000;border-radius:4px;cursor:pointer}
+#fonts button[aria-pressed=true]{border-color:#8fbf3a}
+#fonts svg{display:block;width:154px;height:160px}
 </style>
 
 <header>
@@ -54,9 +51,8 @@ figcaption{margin-top:12px;font-weight:700;text-align:center}
 </main>
 
 <div class="how">
-  <h2>電池バーのしくみ</h2>
-  <p>21枚の絵を入れておき、バンドが残量に合う1枚を選んで表示する。</p>
-  <div id="strip"></div>
+  <h2>数字のフォント（押すと上に反映）</h2>
+  <div id="fonts"></div>
 </div>
 
 <script>
@@ -78,28 +74,46 @@ function gauge(kind,v){
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="13" y1="106" x2="93" y2="13"><stop stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
   <g ${flip} fill="none" stroke-width="12" stroke-linecap="round">${g}</g><path fill="${c[1]}" transform="translate(${ix-9} 119) scale(.75)" d="${ICON[kind]}"/>`;
 }
-$$('.f').forEach(e=>e.innerHTML='<div class="sp"></div><svg viewBox="0 0 212 150" aria-hidden="true"></svg><div class="c dt"></div><div class="c big"></div>');
+
+// 時刻は実機と同じく、同じ幅のマスに1文字ずつ置く。大きさは一番幅の広い数字でもはみ出さない範囲で最大にする
+const FONTS=[['丸ゴシック',700,'Zen Maru Gothic'],['ぷっくり',600,'Fredoka'],['細長',600,'Barlow Condensed'],['極太',400,'Dela Gothic One']];
+const g2=new OffscreenCanvas(8,8).getContext('2d');
+const w=s=>g2.measureText(s).width/100;
+function texts(i,hm,md,yo){
+  const [,wt,f]=FONTS[i],attr=`font-family="'${f}','Zen Maru Gothic'" font-weight="${wt}"`;
+  g2.font=`${wt} 100px "${f}"`;
+  const cap=g2.measureText('0').actualBoundingBoxAscent/100,cell=Math.max(...[...'0123456789'].map(w)),col=w(':')*.8;
+  const ts=Math.min(60/cap,194/(cell*4+col)),ds=Math.min(27/cap,142/(w('10/28')+1.02));
+  const c=cell*ts,k=col*ts/2,xs=[106-k-c*1.5,106-k-c*.5,106,106+k+c*.5,106+k+c*1.5].map(v=>v.toFixed(1)).join(' ');
+  return `<text class="date" x="106" y="93" ${attr} font-size="${ds}">${md}<tspan dx="${ds*.2}" font-family="'Zen Maru Gothic'" font-weight="700" font-size="${ds*.82}">${yo}</tspan></text>
+  <text y="203" x="${xs}" ${attr} font-size="${ts}">${hm}</text>`;
+}
+
+$$('.f').forEach(e=>e.innerHTML='<div class="sp"></div><svg viewBox="0 0 212 220" aria-hidden="true"></svg>');
 $$('.sp').forEach(e=>e.style.backgroundImage=`url(${IMG.close})`);
-$('#strip').innerHTML=[...Array(21)].map((_,i)=>`<div data-v="${i*5}"><svg viewBox="0 0 106 120" aria-hidden="true">${gauge('bat',i*5).replace(/<path fill[^>]*>/,'')}</svg>${i*5}%</div>`).join('');
+let fi=0;
+$('#fonts').innerHTML=FONTS.map((f,i)=>`<button type="button" data-i="${i}"><svg viewBox="0 0 212 220" aria-hidden="true"></svg>${f[0]}</button>`).join('');
+$$('#fonts button').forEach(b=>b.onclick=()=>{fi=+b.dataset.i;draw()});
 
 let fr=0;const mv=$('#mv');
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.checked=false;
 const frame=()=>$$('.f:not(.aod) .sp').forEach(e=>e.style.backgroundPosition=`${(fr%6)*20}% ${Math.floor(fr/6)*25}%`);
 setInterval(()=>{if(mv.checked){fr=(fr+1)%30;frame()}},1000/6);
 
+const q=new URLSearchParams(location.hash.slice(1));
 let live=true;const step5=v=>Math.floor(v/5)*5;
 function draw(){
   const d=new Date();if(live)$('#t').value=d.getHours()*60+d.getMinutes();
   const t=+$('#t').value,hm=p2(Math.floor(t/60))+':'+p2(t%60),b=+$('#b').value,s=+$('#s').value;
   $('#to').value=hm;$('#bo').value=b+'%';$('#so').value=s+'%';
-  $$('.big').forEach(e=>e.textContent=hm);
-  $$('.dt').forEach(e=>e.textContent=`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}`);
-  $$('.f svg').forEach(e=>e.innerHTML=gauge('bat',step5(b))+gauge('step',step5(s)));
-  $$('#strip div').forEach(e=>e.classList.toggle('on',+e.dataset.v===step5(b)));
+  const md=q.get('d')||`${d.getMonth()+1}/${d.getDate()}`,yo='日月火水木金土'[d.getDay()];
+  const pic=i=>gauge('bat',step5(b))+gauge('step',step5(s))+texts(i,hm,md,yo);
+  $$('.f svg').forEach(e=>e.innerHTML=pic(fi));
+  $$('#fonts button').forEach((e,i)=>{e.setAttribute('aria-pressed',i===fi);e.firstChild.innerHTML=pic(i)});
 }
 $('#t').oninput=()=>{live=false;draw()};$('#b').oninput=$('#s').oninput=draw;
-// 確認用: #t=630&b=15&s=100
-const q=new URLSearchParams(location.hash.slice(1));if(q.has('t')){live=false;$('#t').value=q.get('t')}for(const k of['b','s'])if(q.has(k))$('#'+k).value=q.get(k);
-draw();setInterval(draw,1000);
+// 確認用: #t=630&b=15&s=100&d=10/28&f=1
+if(q.has('t')){live=false;$('#t').value=q.get('t')}for(const k of['b','s'])if(q.has(k))$('#'+k).value=q.get(k);if(q.has('f'))fi=+q.get('f');
+Promise.all(FONTS.map(f=>document.fonts.load(`${f[1]} 20px "${f[2]}"`,'0123456789:/'))).then(()=>{draw();setInterval(draw,1000)});
 </script>
 </html>
