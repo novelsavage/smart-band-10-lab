@@ -41,21 +41,7 @@
       style="{{ maskR }}"
     ></div>
 
-    <!-- Diagonal Angry Masks -->
-    <image
-      if="{{ showAngry }}"
-      class="abs"
-      src="{{ diagLSrc }}"
-      style="{{ lidL }}"
-    ></image>
-    <image
-      if="{{ showAngry }}"
-      class="abs"
-      src="{{ diagRSrc }}"
-      style="{{ lidR }}"
-    ></image>
-
-    <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > <) -->
+    <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > < / Angry) -->
     <image
       if="{{ showSprites }}"
       class="abs"
@@ -159,9 +145,14 @@ var RIG_L = { cx: 66, cy: 94, size: "width: 116px; height: 188px;" }
 var SCR_R = 106
 var SCR_STRAIGHT = 154
 var EDGE = 2
+// 怒り顔の画像の中心は、目の中心よりこれだけ下（tools/make_angry.py と合わせる）
+var ANGRY_DV = 4
 // メニューの上端(370)の少し上。表示中に顔が裏へ入ると、毎コマ重ね描きになって重くちらつく
 var FLOOR_HUD = 106
 var FLOOR_NONE = 260
+
+// 画像の寸法を変える時は、ファイル名かフォルダ名も変えること。
+// 実機で、同じ名前のまま84px→68pxにした画像が約0.8倍に縮んで描かれた（古い寸法の記憶が残るためと推測）。
 
 var S = {
   alive: false,
@@ -264,8 +255,6 @@ export default {
     glintR: "",
     maskL: "",
     maskR: "",
-    lidL: "",
-    lidR: "",
     spriteL: "",
     spriteR: "",
     cheekL: "",
@@ -276,16 +265,13 @@ export default {
     showEyes: true,
     showGlint: false,
     showHappy: false,
-    showAngry: false,
     showSprites: false,
     showCheeks: false,
     showMouth: false,
 
-    diagLSrc: "/common/lid_dr.png",
-    diagRSrc: "/common/lid_dl.png",
-    spLSrc: "/common/sp_c_0.png",
-    spRSrc: "/common/sp_c_0.png",
-    mouthSrc: "/common/m_smile.png"
+    spLSrc: "/common/img2/sp_c_0.png",
+    spRSrc: "/common/img2/sp_c_0.png",
+    mouthSrc: "/common/img2/m_smile.png"
   },
 
   onInit() {
@@ -626,7 +612,7 @@ export default {
         if (S.doubleBlink) { S.doubleBlink = false; S.blinkLeft = 0.16 }
         else S.blinkLeft = 1.8 + Math.random() * 3.0
       }
-    } else if (S.mood === "normal" || S.mood === "angry") {
+    } else if (S.mood === "normal") {
       S.blinkLeft -= dt
       if (S.blinkLeft <= 0) {
         S.blinkCloseLeft = 0.13
@@ -761,7 +747,7 @@ export default {
 
     var half = (bw + gap) / 2
     var isBlinking = S.blinkCloseLeft > 0
-    var useSprites = (S.mood === "dizzy" || S.mood === "love" || S.mood === "laugh")
+    var useSprites = (S.mood === "dizzy" || S.mood === "love" || S.mood === "laugh" || S.mood === "angry")
 
     // RoboEyes 'curious' discrete outer-eye expansion (only 2 discrete sizes -> super fast!)
     var hL = bh, hR = bh, wL = bw, wR = bw
@@ -774,9 +760,6 @@ export default {
       else if (S.wide > 0) hR = bh + 14
     }
 
-    // まぶたの画像は68px。それより広い目は端に線が残るので合わせる
-    if (S.mood === "angry") wL = wR = Math.min(bw, 68)
-
     setIf(this, "showLed", isDesk)
     if (isDesk) {
       var ledCol = (S.mood === "dizzy" || S.mood === "angry") ? "#fb7185" : "#22c55e"
@@ -784,11 +767,10 @@ export default {
     }
 
     setIf(this, "showSprites", useSprites)
-    setIf(this, "showAngry", !useSprites && S.mood === "angry")
     setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
     setIf(this, "showEyes", !useSprites)
     // 目が開ききる(90ms)まで出さない。先に出すと、細い目の外に白い点が浮く
-    setIf(this, "showGlint", !isRobo && !useSprites && !isBlinking && !S.openMs && S.mood !== "angry")
+    setIf(this, "showGlint", !isRobo && !useSprites && !isBlinking && !S.openMs)
 
     // 角丸は短い辺の半分までに自動で収まるので、まばたき中も同じ値でよい
     var skinCss = " border-radius: " + rad + "px; background-color: " + col + ";"
@@ -818,33 +800,29 @@ export default {
         setIf(this, "maskL", boxCss(bmL))
         setIf(this, "maskR", boxCss(bmR))
       }
-
-      if (S.mood === "angry") {
-        var dL = toScr(-half, -bh * 0.12, 68, 68)
-        var dR = toScr(half, -bh * 0.12, 68, 68)
-        setIf(this, "lidL", boxCss(dL))
-        setIf(this, "lidR", boxCss(dR))
-        setIf(this, "diagLSrc", isLand ? "/common/lid_dr_r.png" : "/common/lid_dr.png")
-        setIf(this, "diagRSrc", isLand ? "/common/lid_dl_r.png" : "/common/lid_dl.png")
-      }
     } else {
       S.shape = ""
       S.eyeMoving = false
-      var sL = toScr(-half, 0, 64, 64)
-      var sR = toScr(half, 0, 64, 64)
+      var dv = S.mood === "angry" ? ANGRY_DV : 0
+      var sL = toScr(-half, dv, 64, 64)
+      var sR = toScr(half, dv, 64, 64)
       addBox(sL, 12)
       addBox(sR, 12)
       setIf(this, "spriteL", boxCss(sL))
       setIf(this, "spriteR", boxCss(sR))
       if (S.mood === "dizzy") {
-        var pfx = isDesk ? "/common/sp_b_" : "/common/sp_c_"
+        var pfx = isDesk ? "/common/img2/sp_b_" : "/common/img2/sp_c_"
         setIf(this, "spLSrc", pfx + S.spFrame + ".png")
         setIf(this, "spRSrc", pfx + ((4 - S.spFrame) % 4) + ".png")
       } else if (S.mood === "love") {
-        var hs = isLand ? "/common/heart_r.png" : "/common/heart.png"
+        var hs = isLand ? "/common/img2/heart_r.png" : "/common/img2/heart.png"
         setIf(this, "spLSrc", hs); setIf(this, "spRSrc", hs)
+      } else if (S.mood === "angry") {
+        var ap = "/common/img2/an_" + (isRobo ? "r_" : (isDesk ? "b_" : "c_"))
+        var af = isLand ? "_r.png" : ".png"
+        setIf(this, "spLSrc", ap + "l" + af); setIf(this, "spRSrc", ap + "r" + af)
       } else {
-        var cp = isDesk ? "/common/ch_b_" : "/common/ch_c_"
+        var cp = isDesk ? "/common/img2/ch_b_" : "/common/img2/ch_c_"
         var sf = isLand ? "_r.png" : ".png"
         setIf(this, "spLSrc", cp + "l" + sf); setIf(this, "spRSrc", cp + "r" + sf)
       }
@@ -867,7 +845,7 @@ export default {
       if (S.mood === "happy" || S.mood === "love" || S.mood === "laugh") mk = "m_happy"
       else if (S.mood === "angry" || S.mood === "dizzy") mk = "m_sad"
       else if (S.mood === "surprised") mk = "m_open"
-      setIf(this, "mouthSrc", "/common/" + mk + (isLand ? "_r.png" : ".png"))
+      setIf(this, "mouthSrc", "/common/img2/" + mk + (isLand ? "_r.png" : ".png"))
     } else {
       setIf(this, "showMouth", false)
     }
