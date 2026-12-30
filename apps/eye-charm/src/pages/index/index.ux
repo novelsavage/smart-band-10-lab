@@ -141,7 +141,7 @@ var RIG_OFF = 40
 
 // 部品を入れる箱 .rig の大きさと、その中での顔の中心
 var RIG_P = { cx: 74, cy: 50, size: "width: 148px; height: 116px;" }
-var RIG_L = { cx: 66, cy: 94, size: "width: 116px; height: 188px;" }
+var RIG_L = { cx: 67, cy: 94, size: "width: 117px; height: 188px;" }
 
 // 画面は212x520で、両端が半径106の半円。顔はこの縁の内側だけを動く。
 var SCR_R = 106
@@ -489,10 +489,10 @@ export default {
     this.wake(true)
   },
 
-  setRoboEye()  { S.skin = 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
-  setDeskBot()  { S.skin = 1; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
-  setKeychain() { S.skin = 2; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
-  toggleOrient(){ S.orient = S.orient === 0 ? 1 : 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame() },
+  setRoboEye()  { S.skin = 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame(); this.updateHud() },
+  setDeskBot()  { S.skin = 1; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame(); this.updateHud() },
+  setKeychain() { S.skin = 2; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame(); this.updateHud() },
+  toggleOrient(){ S.orient = S.orient === 0 ? 1 : 0; this.syncLabels(); this.savePrefs(); this.vibeOnce(); S.hudHideAt = Date.now() + 3000; this.renderFrame(); this.updateHud() },
 
   exitApp() {
     this.stopEngine()
@@ -649,7 +649,7 @@ export default {
   // 毎フレーム: 箱の位置だけ。中身は見た目が変わった時だけ作り直す。
   renderFrame() {
     var isLand = (S.orient === 1)
-    if (S.mood === "surprised" || S.mood === "dizzy" || S.mood === "angry") S.wide = 0
+    if (S.mood !== "normal" && S.mood !== "happy") S.wide = 0
     else if (S.curU < -0.45) S.wide = -1
     else if (S.curU > 0.45) S.wide = 1
     else if (Math.abs(S.curU) < 0.3) S.wide = 0
