@@ -39,7 +39,16 @@
       style="{{ maskR }}"
     ></div>
 
-    <!-- Special Sprite Eyes (Dizzy Spiral / Heart / Chevron > < / Angry) -->
+    <!-- 目が回る渦巻き。向き違いの絵を差し替えると重い(54→25fps)ので、1枚をCSSアニメーションで回す。
+         位置の余白ごと回って目が飛び回るので、位置決めの箱と回す画像は分ける -->
+    <div if="{{ showSpin }}" class="abs" style="{{ spriteL }}">
+      <image class="spin-r" src="/common/img3/spiral.png"></image>
+    </div>
+    <div if="{{ showSpin }}" class="abs" style="{{ spriteR }}">
+      <image class="spin-l" src="/common/img3/spiral.png"></image>
+    </div>
+
+    <!-- Special Sprite Eyes (Heart / Chevron > < / Angry) -->
     <image
       if="{{ showSprites }}"
       class="abs"
@@ -134,6 +143,9 @@ var DELAY_GAP = 10
 // 位置と目の開閉が行き先に近づく速さ（秒。小さいほど速い）
 var TAU_MOVE = 0.03
 var TAU_EYE = 0.028
+// 目が回る表情: 顔が揺れて1周する秒数、揺れ始めと終わりをなじませる秒数
+var SWAY_SEC = 0.9
+var SWAY_FADE = 0.25
 // 箱の座標は負にもなるので、原点を左上に40pxずらして margin を常に正にする（実機は 0px を無視することがある）
 var RIG_OFF = 40
 
@@ -190,8 +202,7 @@ var S = {
   blinkLeft: 2.2,
   blinkCloseLeft: 0,
   doubleBlink: false,
-  spFrame: 0,
-  spAcc: 0,
+  spinSec: 0,
 
   // Pending haptic queue handled cleanly inside the single loop
   vibeQueue: [],
@@ -263,11 +274,12 @@ export default {
     showEyes: true,
     showHappy: false,
     showSprites: false,
+    showSpin: false,
     showCheeks: false,
     showMouth: false,
 
-    spLSrc: "/common/img3/sp_c_0.png",
-    spRSrc: "/common/img3/sp_c_0.png",
+    spLSrc: "/common/img3/heart.png",
+    spRSrc: "/common/img3/heart.png",
     mouthSrc: "/common/img3/m_smile.png"
   },
 
@@ -577,7 +589,7 @@ export default {
       S.gazeHold = 0.8
     } else {
       S.gazeHold -= real
-      if (S.gazeHold <= 0 && S.mood !== "angry") {
+      if (S.gazeHold <= 0 && S.mood !== "angry" && S.mood !== "dizzy") {
         S.gazeHold = 0.9 + Math.random() * 1.8
         var r = Math.random()
         if (r < 0.32) { S.gazeU = 0; S.gazeV = 0 }
@@ -621,11 +633,8 @@ export default {
       }
     }
 
-    // Dizzy spiral frame clock
-    if (S.mood === "dizzy") {
-      S.spAcc += dt
-      if (S.spAcc >= 0.13) { S.spAcc = 0; S.spFrame = (S.spFrame + 1) % 4 }
-    }
+    // 目が回る時間。コマ数ではなく経過時間で進めるので、描画が遅れても回る速さは変わらない
+    S.spinSec = S.mood === "dizzy" ? S.spinSec + dt : 0
 
     this.renderFrame()
     if (S.eyeMoving) this.stepEyes(1 - Math.exp(-dt / TAU_EYE))
@@ -646,15 +655,19 @@ export default {
     else if (S.curU > 0.45) S.wide = 1
     else if (Math.abs(S.curU) < 0.3) S.wide = 0
 
-    var key = S.skin + "|" + S.orient + "|" + S.mood + "|" + (S.blinkCloseLeft > 0 ? 1 : 0) + "|" + S.wide +
-      "|" + (S.mood === "dizzy" ? S.spFrame : 0)
+    var key = S.skin + "|" + S.orient + "|" + S.mood + "|" + (S.blinkCloseLeft > 0 ? 1 : 0) + "|" + S.wide
     if (key !== S.faceKey) {
       S.faceKey = key
       this.renderFace()
     }
 
-    var wobU = S.mood === "dizzy" ? (S.spFrame % 2 === 0 ? 10 : -10) : 0
-    var wobV = S.mood === "dizzy" ? (S.spFrame < 2 ? -8 : 8) : 0
+    var wobU = 0, wobV = 0
+    if (S.mood === "dizzy") {
+      var amp = clamp(Math.min(S.spinSec, (S.moodEndMs - S.lastMs) / 1000) / SWAY_FADE, 0, 1)
+      var ph = S.spinSec / SWAY_SEC * 2 * Math.PI
+      wobU = 10 * amp * Math.sin(ph)
+      wobV = -8 * amp * Math.cos(ph)
+    }
     var fU = S.curU * (isLand ? 105 : 30) + S.bounceU + wobU
     var fV = S.curV * (isLand ? 32 : 105) + S.bounceV + wobV
     var rig = isLand ? RIG_L : RIG_P
@@ -766,7 +779,8 @@ export default {
       setIf(this, "ledBox", (isLand ? "left: 180px; top: 255px;" : "left: 101px; top: 120px;") + " background-color: " + ledCol + ";")
     }
 
-    setIf(this, "showSprites", useSprites)
+    setIf(this, "showSpin", S.mood === "dizzy")
+    setIf(this, "showSprites", useSprites && S.mood !== "dizzy")
     setIf(this, "showHappy", !useSprites && S.mood === "happy" && !isBlinking)
     setIf(this, "showEyes", !useSprites)
 
@@ -803,18 +817,14 @@ export default {
       addBox(sR, 12)
       setIf(this, "spriteL", boxCss(sL))
       setIf(this, "spriteR", boxCss(sR))
-      if (S.mood === "dizzy") {
-        var pfx = isDesk ? "/common/img3/sp_b_" : "/common/img3/sp_c_"
-        setIf(this, "spLSrc", pfx + S.spFrame + ".png")
-        setIf(this, "spRSrc", pfx + ((4 - S.spFrame) % 4) + ".png")
-      } else if (S.mood === "love") {
+      if (S.mood === "love") {
         var hs = isLand ? "/common/img3/heart_r.png" : "/common/img3/heart.png"
         setIf(this, "spLSrc", hs); setIf(this, "spRSrc", hs)
       } else if (S.mood === "angry") {
         var ap = "/common/img3/an_" + (isRobo ? "r_" : (isDesk ? "b_" : "c_"))
         var af = isLand ? "_r.png" : ".png"
         setIf(this, "spLSrc", ap + "l" + af); setIf(this, "spRSrc", ap + "r" + af)
-      } else {
+      } else if (S.mood === "laugh") {
         var cp = isDesk ? "/common/img3/ch_b_" : "/common/img3/ch_c_"
         var sf = isLand ? "_r.png" : ".png"
         setIf(this, "spLSrc", cp + "l" + sf); setIf(this, "spRSrc", cp + "r" + sf)
@@ -939,6 +949,36 @@ export default {
   color: #94a3b8;
   margin-bottom: 2px;
   text-align: center;
+}
+
+@keyframes spin-r {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes spin-l {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.spin-r {
+  transform-origin: 32px 32px;
+  width: 64px;
+  height: 64px;
+  animation-name: spin-r;
+  animation-duration: 800ms;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.spin-l {
+  transform-origin: 32px 32px;
+  width: 64px;
+  height: 64px;
+  animation-name: spin-l;
+  animation-duration: 800ms;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
 
 .hud-row {
