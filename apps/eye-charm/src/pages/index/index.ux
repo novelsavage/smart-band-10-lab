@@ -128,7 +128,9 @@ import storage from "@system.storage"
 var DELAY_MIN = 22
 var DELAY_MAX = 90
 var DELAY_START = 40
+// 止まっている間は、次のまばたきか視線移動の予定まで休む（下限と上限）
 var DELAY_IDLE = 100
+var DELAY_SLEEP = 3000
 // 描画の時間を必ず残すための、最低限の空き
 var DELAY_GAP = 10
 // 位置と目の開閉が行き先に近づく速さ（秒。小さいほど速い）
@@ -160,6 +162,7 @@ var S = {
   bootId: null,
   hudHideAt: 0,
   lastMs: 0,
+  clockMs: 0,
   lastVibeMs: 0,
 
   // skin: 0=RoboEye (DdUGy_ozRss), 1=DeskBot, 2=Keychain
@@ -291,7 +294,7 @@ export default {
     S.bootId = setTimeout(function () {
       S.bootId = null
       if (!S.alive) return
-      S.lastMs = Date.now()
+      S.lastMs = S.clockMs = Date.now()
       S.delay = DELAY_START
       self.startSensor()
       self.scheduleTick()
@@ -305,7 +308,7 @@ export default {
   onShow() {
     if (!S.alive) {
       S.alive = true
-      S.lastMs = Date.now()
+      S.lastMs = S.clockMs = Date.now()
       S.delay = DELAY_START
       this.startSensor()
       this.scheduleTick()
@@ -500,15 +503,17 @@ export default {
   scheduleTick() {
     if (!S.alive) return
     var self = this
-    // 顔が止まっている間は処理を間引く。動き出しは onAccel と操作が wake() で起こす
+    // 顔が止まっている間は次の予定まで休む。動き出しは onAccel と操作が wake() で起こす
     // 計算にかかった時間を差し引いて、間隔を一定に近づける
-    var wait = S.idle ? DELAY_IDLE : Math.max(DELAY_GAP, S.delay - (Date.now() - S.lastMs))
+    var wait = S.idle ? clamp(Math.min(S.blinkLeft, S.gazeHold) * 1000, DELAY_IDLE, DELAY_SLEEP) : Math.max(DELAY_GAP, S.delay - (Date.now() - S.lastMs))
+    // 休んでいた時の遅れは描画の重さと関係ないので、間隔の調整に使わない
+    var idle = S.idle
     S.schedAt = Date.now()
     S.loopId = setTimeout(function () {
       S.loopId = null
       if (!S.alive) return
       var late = Date.now() - S.schedAt - wait
-      S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
+      if (!idle) S.delay = late > 20 ? Math.min(DELAY_MAX, S.delay + 10) : Math.max(DELAY_MIN, S.delay - 1)
       self.tick()
       self.scheduleTick()
     }, wait)
@@ -531,6 +536,9 @@ export default {
     var dt = (now - S.lastMs) / 1000
     S.lastMs = now
     dt = clamp(dt, 0.001, 0.12)
+    // 予定（まばたき・視線）は、寝ていた時間も含めた実際の経過で数える
+    var real = clamp((now - S.clockMs) / 1000, 0.001, 3.5)
+    S.clockMs = now
 
     S.fpsCount++
     if (now - S.fpsAt >= 1000) {
@@ -552,7 +560,7 @@ export default {
     }
 
     // Decay shake energy & mood timer
-    S.shakeEnergy = Math.max(0, S.shakeEnergy - dt * 0.55)
+    S.shakeEnergy = Math.max(0, S.shakeEnergy - real * 0.55)
     if (S.mood !== "normal" && S.moodEndMs > 0 && now >= S.moodEndMs) {
       S.mood = "normal"
       S.moodEndMs = 0
@@ -574,7 +582,7 @@ export default {
       S.gazeV *= fade
       S.gazeHold = 0.8
     } else {
-      S.gazeHold -= dt
+      S.gazeHold -= real
       if (S.gazeHold <= 0 && S.mood !== "angry") {
         S.gazeHold = 0.9 + Math.random() * 1.8
         var r = Math.random()
@@ -605,7 +613,7 @@ export default {
 
     // Blink state machine (2-step crisp RoboEyes blink!)
     if (S.blinkCloseLeft > 0) {
-      S.blinkCloseLeft -= dt
+      S.blinkCloseLeft -= real
       if (S.blinkCloseLeft <= 0) {
         S.blinkCloseLeft = 0
         S.openMs = now
@@ -613,7 +621,7 @@ export default {
         else S.blinkLeft = 1.8 + Math.random() * 3.0
       }
     } else if (S.mood === "normal") {
-      S.blinkLeft -= dt
+      S.blinkLeft -= real
       if (S.blinkLeft <= 0) {
         S.blinkCloseLeft = 0.13
         S.doubleBlink = Math.random() < 0.18
