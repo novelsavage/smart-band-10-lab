@@ -1,10 +1,10 @@
 {
   "package": "com.novelsavage.band10.eyecharm",
   "name": "EyeCharm",
-  "versionName": "1.9.0",
-  "versionCode": 18,
+  "versionName": "1.9.1",
+  "versionCode": 19,
   "minPlatformVersion": 1000,
-  "icon": "/common/logo.png",
+  "icon": "/common/icon.png",
   "deviceTypeList": [
     "watch"
   ],
