@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ミューの文字盤 案3</title>
+<style>
+/*FONTS*/
+:root{--ink:#1d2a17;--sub:#51604a;--line:#b4c0ab;--moss:#4c6b1c;--snow:#f4f7f2}
+*{box-sizing:border-box}
+body{margin:0;background:#dfe5da;color:var(--ink);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}
+header{padding:20px 28px 16px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;border-bottom:1px solid var(--line)}
+label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+output{min-width:3em;font-variant-numeric:tabular-nums}
+input{accent-color:var(--moss)}
+input[type=range]{width:120px}
+input[type=checkbox]{width:18px;height:18px}
+:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+main{display:flex;flex-wrap:wrap;gap:32px 40px;padding:28px;justify-content:center;align-items:flex-end}
+figure{margin:0}
+figcaption{margin-top:12px;font-weight:700;text-align:center}
+.band{--k:1;width:calc(236px*var(--k));height:calc(544px*var(--k));margin:auto}
+.band.real{--k:.294}
+.band>div{transform:scale(var(--k));transform-origin:0 0;width:236px;height:544px;padding:12px;border-radius:118px;background:#23271f}
+.f{position:relative;width:212px;height:520px;border-radius:106px;overflow:hidden;background:#000;color:var(--snow);line-height:1;font-feature-settings:"palt"}
+.f>*{position:absolute}
+.c{left:0;right:0;text-align:center;white-space:nowrap}
+.sp{left:0;top:184px;width:212px;height:336px;background-size:600% 500%}
+.big{top:82px;font-size:70px;font-weight:700}
+.dt{top:46px;font-size:20px;font-weight:700;color:#b4bcb0}
+.f svg{left:0;top:0;width:212px;height:150px}
+.aod .sp{filter:brightness(.25) saturate(.6)}
+.aod .big,.aod .dt{opacity:.55}
+.aod svg{opacity:.45}
+.how{max-width:760px;margin:0 auto;padding:4px 28px 40px}
+.how h2{font-size:16px;font-weight:900;margin:0 0 2px}
+.how p{margin:0 0 10px;color:var(--sub)}
+#strip{display:flex;flex-wrap:wrap;gap:6px}
+#strip div{width:58px;background:#000;border:2px solid #000;color:#8f988a;font-size:12px;line-height:1;text-align:center;padding:5px 0 6px;font-variant-numeric:tabular-nums}
+#strip svg{display:block;width:46px;height:52px;margin:0 auto 3px}
+#strip .on{border-color:#a9d14e;color:#fff}
+</style>
+
+<header>
+  <label>電池 <input id="b" type="range" min="0" max="100" value="82"><output id="bo"></output></label>
+  <label>歩数の目標まで <input id="s" type="range" min="0" max="100" value="64"><output id="so"></output></label>
+  <label>時刻 <input id="t" type="range" min="0" max="1439"><output id="to"></output></label>
+  <label><input id="mv" type="checkbox" checked>動かす</label>
+</header>
+
+<main>
+  <figure><div class="band"><div><div class="f"></div></div></div><figcaption>通常</figcaption></figure>
+  <figure><div class="band"><div><div class="f aod"></div></div></div><figcaption>常時表示</figcaption></figure>
+  <figure><div class="band real"><div><div class="f"></div></div></div><figcaption>ほぼ実寸</figcaption></figure>
+</main>
+
+<div class="how">
+  <h2>電池バーのしくみ</h2>
+  <p>21枚の絵を入れておき、バンドが残量に合う1枚を選んで表示する。</p>
+  <div id="strip"></div>
+</div>
+
+<script>
+const IMG=/*IMAGES*/{};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const p2=n=>String(n).padStart(2,'0');
+const C=106,R=93,A0=180,A1=262;                       // 中心・半径・バーの始まりと終わりの角度
+const pt=a=>[C+R*Math.cos(a*Math.PI/180),C+R*Math.sin(a*Math.PI/180)].map(v=>v.toFixed(2)).join(' ');
+const arc=(a,b)=>`M${pt(a)}A${R} ${R} 0 0 1 ${pt(b)}`;
+const COL={bat:['#7fae2c','#c6e673','#2a3614'],low:['#d8452e','#ff7a5c','#40180f'],step:['#e8805f','#ffc2a0','#40261b']};
+const ICON={bat:'M13 2 4 14h7l-1 8 9-12h-7z',step:'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z'};
+let uid=0;
+// v は 5% きざみ。実機でもこの1枚1枚が画像になる
+function gauge(kind,v){
+  const c=COL[kind==='bat'&&v<=20?'low':kind],id='g'+uid++,L=v/100*(A1-A0);
+  const g=`<path d="${arc(A0,A1)}" stroke="${c[2]}"/>`+(v?`<path d="${arc(A0,A0+L)}" stroke="url(#${id})"/>`:'');
+  const flip=kind==='step'?'transform="translate(212 0) scale(-1 1)"':'';
+  const ix=kind==='step'?199:13;
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="13" y1="106" x2="93" y2="13"><stop stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
+  <g ${flip} fill="none" stroke-width="12" stroke-linecap="round">${g}</g><path fill="${c[1]}" transform="translate(${ix-9} 119) scale(.75)" d="${ICON[kind]}"/>`;
+}
+$$('.f').forEach(e=>e.innerHTML='<div class="sp"></div><svg viewBox="0 0 212 150" aria-hidden="true"></svg><div class="c dt"></div><div class="c big"></div>');
+$$('.sp').forEach(e=>e.style.backgroundImage=`url(${IMG.close})`);
+$('#strip').innerHTML=[...Array(21)].map((_,i)=>`<div data-v="${i*5}"><svg viewBox="0 0 106 120" aria-hidden="true">${gauge('bat',i*5).replace(/<path fill[^>]*>/,'')}</svg>${i*5}%</div>`).join('');
+
+let fr=0;const mv=$('#mv');
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.checked=false;
+const frame=()=>$$('.f:not(.aod) .sp').forEach(e=>e.style.backgroundPosition=`${(fr%6)*20}% ${Math.floor(fr/6)*25}%`);
+setInterval(()=>{if(mv.checked){fr=(fr+1)%30;frame()}},1000/6);
+
+let live=true;const step5=v=>Math.floor(v/5)*5;
+function draw(){
+  const d=new Date();if(live)$('#t').value=d.getHours()*60+d.getMinutes();
+  const t=+$('#t').value,hm=p2(Math.floor(t/60))+':'+p2(t%60),b=+$('#b').value,s=+$('#s').value;
+  $('#to').value=hm;$('#bo').value=b+'%';$('#so').value=s+'%';
+  $$('.big').forEach(e=>e.textContent=hm);
+  $$('.dt').forEach(e=>e.textContent=`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}`);
+  $$('.f svg').forEach(e=>e.innerHTML=gauge('bat',step5(b))+gauge('step',step5(s)));
+  $$('#strip div').forEach(e=>e.classList.toggle('on',+e.dataset.v===step5(b)));
+}
+$('#t').oninput=()=>{live=false;draw()};$('#b').oninput=$('#s').oninput=draw;
+// 確認用: #t=630&b=15&s=100
+const q=new URLSearchParams(location.hash.slice(1));if(q.has('t')){live=false;$('#t').value=q.get('t')}for(const k of['b','s'])if(q.has(k))$('#'+k).value=q.get(k);
+draw();setInterval(draw,1000);
+</script>
+</html>
