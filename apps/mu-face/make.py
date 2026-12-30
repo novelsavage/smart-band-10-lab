@@ -8,6 +8,7 @@
 """
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).resolve().parent
 BUILD, DIST = HERE / "build", HERE / "dist"
 SHEET = HERE.parents[1] / "mockup/watchface/assets/close.webp"  # 212x336 が 6列x5行
-FONT = BUILD / "Fredoka-600.ttf"  # SIL OFL
+FONT = "Fredoka:wght@600"  # Google Fonts の名前と太さ
 
 WHITE, GRAY = "#f4f7f2", "#c3cbbf"
 BARS = {  # 始まりの色, 終わりの色, 残りの色
@@ -35,10 +36,21 @@ def rgb(s):
     return tuple(int(s[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def font_file():
+    """使う太さのフォントを Google Fonts から取る（2回目からは build/ のものを使う）"""
+    path = BUILD / (re.sub(r"\W+", "-", FONT) + ".ttf")
+    if not path.exists():
+        BUILD.mkdir(exist_ok=True)
+        get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
+        css = get("https://fonts.googleapis.com/css2?family=" + FONT.replace(" ", "+")).decode()
+        path.write_bytes(get(css.split("url(")[1].split(")")[0]))
+    return str(path)
+
+
 def font(cap):
     """数字の高さが cap px になる大きさのフォント"""
-    top = -ImageFont.truetype(FONT, 200).getbbox("0", anchor="ls")[1]
-    return ImageFont.truetype(FONT, 200 * cap / top)
+    top = -ImageFont.truetype(font_file(), 200).getbbox("0", anchor="ls")[1]
+    return ImageFont.truetype(font_file(), 200 * cap / top)
 
 
 def text(s, f, color, w, h, base, align="m"):
@@ -103,23 +115,21 @@ def screen(assets, dim, moving):
     choose("battery", "battery", 0, 0, [(v, bar("battery", v)) for v in levels])
     choose("steps", "stepProgress", 106, 0, [(v, bar("steps", v)) for v in levels])
 
-    # 時刻: 数字はすべて同じ幅のマスに入れる
+    # 時刻: 字間が崩れないよう、1文字ずつではなく「10」「32」のまとまりで1枚にする
+    two = [f"{n:02}" for n in range(60)]
     f = font(60)
-    cell = max(f.getlength(c) for c in "0123456789")
-    colon = f.getlength(":") * .8
-    if (over := (cell * 4 + colon) / 194) > 1:
-        f, cell, colon = font(60 / over), cell / over, colon / over
-    cell, colon = math.ceil(cell), math.ceil(colon)
+    if (over := (max(map(f.getlength, two[:24])) + f.getlength(":") + max(map(f.getlength, two))) / 196) > 1:
+        f = font(60 / over)
+    wide, colon = math.ceil(max(map(f.getlength, two))) + 1, round(f.getlength(":"))
     h, base, y = 68, 64, TIME_BASE - 64
-    left = 106 - (cell * 4 + colon) // 2
-    marks = {"digits": [save(text(str(n), f, WHITE, cell, h, base), f"t{n}") for n in range(10)], "minus": save(text("-", f, WHITE, cell, h, base), "tminus")}
-    for source, x in (("hour", left), ("minute", left + cell * 2 + colon)):
-        add(source, "number", x, y, source=source, digitSet=tag + "time", digits=2, align="left", spacing=0, leadingZero=True)
-    add("colon", "image", left + cell * 2, y, asset=save(text(":", f, WHITE, colon, h, base), "colon"))
+    left = 106 - colon // 2
+    choose("hour", "hour", left - wide, y, [(n, text(two[n], f, WHITE, wide, h, base, "r")) for n in range(24)])
+    add("colon", "image", left, y, asset=save(text(":", f, WHITE, colon, h, base), "colon"))
+    choose("minute", "minute", left + colon, y, [(n, text(two[n], f, WHITE, wide, h, base, "l")) for n in range(60)])
 
     # 日付: 斜線を中央に固定し、月は右寄せ、日は左寄せ
     f = font(30)
-    wide, slash = math.ceil(max(f.getlength(str(n)) for n in range(1, 32))) + 1, math.ceil(f.getlength("/")) + 4
+    wide, slash = math.ceil(max(f.getlength(str(n)) for n in range(1, 32))) + 1, round(f.getlength("/")) + 1
     h, base, y = 38, 33, DATE_BASE - 33
     choose("month", "month", 106 - slash // 2 - wide, y, [(n, text(str(n), f, GRAY, wide, h, base, "r")) for n in range(1, 13)])
     add("slash", "image", 106 - slash // 2, y, asset=save(text("/", f, GRAY, slash, h, base), "slash"))
@@ -127,16 +137,16 @@ def screen(assets, dim, moving):
     f = font(18)
     wide = math.ceil(max(f.getlength(s) for s in WEEK)) + 2
     choose("week", "weekday", 106 - wide // 2, WEEK_BASE - 20, [(i, text(s, f, GRAY, wide, 23, 20)) for i, s in enumerate(WEEK)])
-    return {"background": "#000000", "widgets": widgets}, {tag + "time": marks}
+    return {"background": "#000000", "widgets": widgets}
 
 
 def make(toolkit, name, face_id, title, moving):
     project = BUILD / name
     assets = project / "assets"
     assets.mkdir(parents=True, exist_ok=True)
-    normal, d1 = screen(assets, 1, moving)
-    aod, d2 = screen(assets, .5, False)
-    layout = {"formatVersion": 1, "canvas": {"width": 212, "height": 520, "clip": "pill"}, "assets": {"digitSets": d1 | d2}, "normal": normal, "aod": aod | {"enabled": True}}
+    normal = screen(assets, 1, moving)
+    aod = screen(assets, .5, False)
+    layout = {"formatVersion": 1, "canvas": {"width": 212, "height": 520, "clip": "pill"}, "assets": {"digitSets": {}}, "normal": normal, "aod": aod | {"enabled": True}}
     manifest = {"formatVersion": 1, "id": face_id, "name": title, "author": "novelsavage", "version": "1.0.0", "device": "xiaomi-smart-band-10", "preview": "generated", "output": name, "compiler": {"target": "native", "imageCompression": True}}
     (project / "layout.json").write_text(json.dumps(layout, indent=1))
     (project / "manifest.json").write_text(json.dumps(manifest, indent=1))
@@ -147,9 +157,5 @@ def make(toolkit, name, face_id, title, moving):
 if __name__ == "__main__":
     BUILD.mkdir(exist_ok=True)
     DIST.mkdir(exist_ok=True)
-    if not FONT.exists():
-        get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
-        css = get("https://fonts.googleapis.com/css2?family=Fredoka:wght@600").decode()
-        FONT.write_bytes(get(css.split("url(")[1].split(")")[0]))
     make(sys.argv[1], "mu", "261231001", "Mu", True)
     make(sys.argv[1], "mu-still", "261231002", "Mu Still", False)
