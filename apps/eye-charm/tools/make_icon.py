@@ -27,6 +27,5 @@ for x, y in pts:
 
 # 右目: カーソル
 d.rounded_rectangle(box(55, 31, 81, 69), 8 * S, fill=GREEN)
-d.ellipse(box(60, 37, 68, 45), fill="white")
 
 im.resize((N, N), Image.LANCZOS).save(OUT, optimize=True)
