@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ミューの文字盤 4案</title>
+<style>
+/*FONTS*/
+:root{--bg:#dfe5da;--ink:#1d2a17;--sub:#51604a;--line:#b4c0ab;--moss:#4c6b1c;--snow:#f4f7f2;--k:1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif}
+header{padding:24px 28px 16px;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0;font-weight:900}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+label{display:flex;gap:8px;align-items:center;white-space:nowrap}
+output{min-width:3.4em;font-variant-numeric:tabular-nums}
+input{accent-color:var(--moss)}
+input[type=range]{width:140px}
+input[type=checkbox]{width:18px;height:18px}
+button{font:inherit;padding:4px 14px;border:1px solid var(--moss);background:none;color:var(--ink);border-radius:4px;cursor:pointer}
+button:hover{background:#cfd8c7}
+:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+main{display:flex;flex-wrap:wrap;gap:36px 30px;padding:32px 28px 48px;justify-content:center}
+section{width:236px}
+h2{font-size:17px;margin:14px 0 2px;font-weight:900}
+section p{margin:0;color:var(--sub)}
+.real section{width:150px}
+.band{width:calc(236px*var(--k));height:calc(544px*var(--k));margin:auto}
+.band>div{transform:scale(var(--k));transform-origin:0 0;width:236px;height:544px;padding:12px;border-radius:118px;background:#23271f}
+.real{--k:.294}
+.f{position:relative;width:212px;height:520px;border-radius:106px;overflow:hidden;background:#000;color:var(--snow);line-height:1;font-feature-settings:"palt"}
+.f>*{position:absolute}
+.c{left:0;right:0;text-align:center;white-space:nowrap}
+.sp{width:212px;height:212px;left:0;background-size:600% 500%}
+.dt{font-size:20px;font-weight:700;color:#b4bcb0}
+.st{display:flex;justify-content:center;align-items:center;gap:7px;font-size:22px;font-weight:700;color:#b4bcb0}
+.st svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.aod .sp{filter:brightness(.25) saturate(.6)}
+.aod .big,.aod .dt,.aod .st,.aod .mu{opacity:.55}
+.aod canvas{filter:brightness(.4)}
+
+/* 1 */
+#prof .big{top:56px;font-size:62px;font-weight:700}
+#prof .ring{left:12px;top:138px;width:188px;height:188px;border-radius:50%;border:2px solid #30352d;overflow:hidden}
+#prof .ring .sp{position:absolute;left:-14px;top:-16px}
+#prof .mu{top:342px;font-size:36px;font-weight:700}
+#prof .st{top:394px}
+#prof .dt{top:434px}
+/* 2 */
+#moss canvas{left:0;top:0;width:212px;height:520px}
+#moss .sp{top:299px}
+#moss i{left:0;right:0;top:510px;height:10px;background:#9c9c9c}
+.aod #moss i{filter:brightness(.25)}
+/* 3 */
+#close .big{top:62px;font-size:70px;font-weight:700}
+#close .dt{top:146px}
+#close .sp{top:184px;height:336px}
+/* 4 */
+#desk .sp{top:44px;-webkit-mask:linear-gradient(#000 87%,#0000 99%);mask:linear-gradient(#000 87%,#0000 99%)}
+#desk i{left:0;right:0;top:226px;bottom:0;background:linear-gradient(#aaa,#a2a2a2 12%,#8d8f8c 50%,#5f625d)}
+#desk .big{top:290px;font:400 49px/1 "Dela Gothic One"}
+#desk .dt{top:364px}
+#desk .st{top:400px}
+#desk .big,#desk .dt,#desk .st{color:#141a10}
+.aod #desk i{display:none}
+.aod #desk .big,.aod #desk .dt,.aod #desk .st{color:var(--snow)}
+</style>
+
+<header>
+  <h1>ミューの文字盤 4案</h1>
+  <div class="ctl">
+    <label>時刻 <input id="t" type="range" min="0" max="1439"><output id="to"></output></label>
+    <button id="now" type="button">今の時刻</button>
+    <label><input id="mv" type="checkbox" checked>動かす</label>
+    <label><input id="ao" type="checkbox">常時表示</label>
+    <label><input id="re" type="checkbox">ほぼ実寸</label>
+  </div>
+</header>
+
+<main>
+  <section><div class="band"><div><div class="f" id="prof"><div class="c big hm"></div><div class="ring"><div class="sp" data-s="work"></div></div><div class="c mu">μ</div><div class="c st"></div><div class="c dt"></div></div></div></div>
+    <h2>1. プロフィール</h2><p>参考画像と同じ並び。丸い写真、名前、状態。</p></section>
+  <section><div class="band"><div><div class="f" id="moss"><canvas width="424" height="1040"></canvas><i></i><div class="sp" data-s="work"></div></div></div></div>
+    <h2>2. 苔の数字</h2><p>数字もミューと同じ、雪をかぶった苔でできている。</p></section>
+  <section><div class="band"><div><div class="f" id="close"><div class="c big hm"></div><div class="c dt"></div><div class="sp" data-s="close"></div></div></div></div>
+    <h2>3. アップ</h2><p>ヘッドフォンと顔を大きく。時刻が一番読みやすい。</p></section>
+  <section><div class="band"><div><div class="f" id="desk"><i></i><div class="sp" data-s="work"></div><div class="c big hm"></div><div class="c dt"></div><div class="c st"></div></div></div></div>
+    <h2>4. 机の上</h2><p>ミューの机がそのまま下まで続き、天板に時刻がある。</p></section>
+</main>
+
+<script>
+const IMG=/*IMAGES*/{};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const t=$('#t'),mv=$('#mv'),ao=$('#ao'),re=$('#re');
+const p2=n=>String(n).padStart(2,'0');
+let live=true;
+$$('.sp').forEach(e=>e.style.backgroundImage=`url(${IMG[e.dataset.s]})`);
+$$('.st').forEach(e=>e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>作業中');
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)mv.checked=false;
+
+let fr=0;
+function frame(){$$('.sp').forEach(e=>e.style.backgroundPosition=`${(fr%6)*20}% ${Math.floor(fr/6)*25}%`)}
+frame();setInterval(()=>{if(mv.checked&&!ao.checked){fr=(fr+1)%30;frame()}},1000/6);
+
+// 苔の数字: 字の形で苔を切り抜き、上を向いた縁に雪をのせる
+const cv=$('#moss canvas'),cx=cv.getContext('2d'),moss=new Image();
+const rnd=s=>{const x=Math.sin(s*127.1)*43758.5453;return x-Math.floor(x)};
+function digits(txt,y,seed){
+  const W=424,H=290,o=new OffscreenCanvas(W,H),g=o.getContext('2d',{willReadFrequently:true});
+  g.font='400 200px "Dela Gothic One"';g.textAlign='center';g.textBaseline='alphabetic';g.fillText(txt,W/2,232);
+  const a=g.getImageData(0,0,W,H).data;
+  g.globalCompositeOperation='source-in';g.filter='brightness(1.75) saturate(1.1)';g.drawImage(moss,0,seed%2?-30:0,W,330);g.filter='none';
+  // 下側を少し暗くして厚みを出す
+  g.globalCompositeOperation='source-atop';const s=g.createLinearGradient(0,60,0,236);s.addColorStop(0,'#0000');s.addColorStop(1,'#0007');g.fillStyle=s;g.fillRect(0,0,W,H);
+  cx.drawImage(o,0,y);
+  const on=(x,yy)=>x>=0&&x<W&&yy>=0&&a[(yy*W+x)*4+3]>128;
+  for(let pass=0;pass<3;pass++)for(let x=0;x<W;x+=2)for(let yy=1;yy<H;yy++)if(on(x,yy)&&!on(x,yy-1)){
+    let run=0;while(run<44&&on(x,yy+run))run++;if(run<16)continue;              // 薄い所にはのせない
+    let l=0,r=0;while(l<20&&on(x-l,yy+3+(l>>2)))l++;while(r<20&&on(x+r,yy+3+(r>>2)))r++;const e=Math.min(l,r)/20; // 端ほど薄く
+    if(e<.15)continue;
+    const n=rnd(x*3.7+yy+seed+pass*91),R=(5+9*e)*(.75+n*.5)*(1-pass*.16);
+    cx.fillStyle=['#b9c7c9','#e6eeee','#ffffff'][pass];cx.beginPath();cx.arc(x+(n-.5)*5,y+yy+[5,1,-3][pass]*e+(n-.5)*4,R,0,7);cx.fill();
+  }
+}
+let last='';
+function drawMoss(h,m){const key=h+':'+m;if(key===last||!moss.complete||!moss.naturalWidth)return;last=key;
+  cx.clearRect(0,0,424,1040);digits(p2(h),56,3);digits(p2(m),266,8)}
+
+function draw(){
+  const d=new Date();if(live)t.value=d.getHours()*60+d.getMinutes();
+  const h=Math.floor(t.value/60),m=t.value%60;
+  $('#to').value=p2(h)+':'+p2(m);
+  $$('.hm').forEach(e=>e.textContent=p2(h)+':'+p2(m));
+  $$('.dt').forEach(e=>e.textContent=`${d.getMonth()+1}月${d.getDate()}日 ${'日月火水木金土'[d.getDay()]}`);
+  document.body.classList.toggle('aod',ao.checked);document.body.classList.toggle('real',re.checked);
+  drawMoss(h,m);
+}
+t.oninput=()=>{live=false;draw()};$('#now').onclick=()=>{live=true;draw()};
+[mv,ao,re].forEach(e=>e.oninput=draw);
+moss.onload=()=>document.fonts.load('200px "Dela Gothic One"','0123456789').then(()=>{last='';draw()});moss.src=IMG.moss;
+// 確認用: #t=630&aod&real
+const q=new URLSearchParams(location.hash.slice(1));if(q.has('t')){live=false;t.value=q.get('t')}if(q.has('aod'))ao.checked=true;if(q.has('real'))re.checked=true;
+draw();setInterval(draw,1000);
+</script>
+</html>
