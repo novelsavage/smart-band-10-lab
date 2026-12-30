@@ -611,7 +611,7 @@ export default {
       if (S.blinkCloseLeft <= 0) {
         S.blinkCloseLeft = 0
         if (S.doubleBlink) { S.doubleBlink = false; S.blinkLeft = 0.16 }
-        else S.blinkLeft = 1.8 + Math.random() * 3.0
+        else S.blinkLeft = 1.5 + Math.random() * 2.3
       }
     } else if (S.mood === "normal") {
       S.blinkLeft -= real
