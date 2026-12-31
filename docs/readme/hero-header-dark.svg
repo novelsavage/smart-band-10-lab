@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 172" width="860" height="172" role="img" aria-label="smart-band-10-lab">
+  <defs>
+    <pattern id="dots-dark" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#1d2533"/>
+    </pattern>
+  </defs>
+
+  <rect x="1" y="1" width="858" height="170" rx="18" fill="#121720" stroke="#283244" stroke-width="1.5"/>
+  <rect x="2" y="2" width="856" height="168" rx="17" fill="url(#dots-dark)" opacity="0.8"/>
+
+  <!-- Left capsule badge: Band 10 silhouette with top arcs & >█ eyes -->
+  <g transform="translate(36, 26)">
+    <rect x="0" y="0" width="54" height="120" rx="27" fill="#3c4657"/>
+    <rect x="3" y="3" width="48" height="114" rx="24" fill="#05070a"/>
+    <path d="M 11 32 A 18 18 0 0 1 25 13" fill="none" stroke="#a6d65c" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 43 32 A 18 18 0 0 0 29 13" fill="none" stroke="#f2a27e" stroke-width="2.6" stroke-linecap="round"/>
+    <polyline points="13,56 22,63 13,70" fill="none" stroke="#00ff41" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="28" y="53" width="12" height="20" rx="4" fill="#00ff41"/>
+    <circle cx="27" cy="96" r="2.2" fill="#00ff41" opacity="0.75"/>
+  </g>
+
+  <!-- Main Title & Tagline -->
+  <text x="116" y="72" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="38" font-weight="700" fill="#f3f6fa" letter-spacing="-0.8">smart-band-10-lab</text>
+  <text x="118" y="106" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', 'Segoe UI', sans-serif" font-size="16.5" font-weight="500" fill="#9fb0c6">212 × 520 px のカプセルに、動く目と文字盤を。</text>
+
+  <!-- Right subtle spec imprint -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#56677d" text-anchor="end">
+    <text x="826" y="42">LAB // BAND 10</text>
+    <text x="826" y="60">01 EYECHARM (.rpk)</text>
+    <text x="826" y="76">02 MU FACE  (.face)</text>
+  </g>
+
+  <!-- Spec pills -->
+  <g transform="translate(116, 124)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="174" height="26" rx="13" fill="#19212e" stroke="#2d3a4f" stroke-width="1"/>
+    <text x="87" y="17" text-anchor="middle" fill="#b8c7da">Xiaomi Smart Band 10</text>
+
+    <rect x="184" y="0" width="118" height="26" rx="13" fill="#19212e" stroke="#2d3a4f" stroke-width="1"/>
+    <text x="243" y="17" text-anchor="middle" fill="#b8c7da">212×520 · R106</text>
+
+    <rect x="312" y="0" width="112" height="26" rx="13" fill="#19212e" stroke="#2d3a4f" stroke-width="1"/>
+    <text x="368" y="17" text-anchor="middle" fill="#b8c7da">VelaOS / .face</text>
+
+    <rect x="434" y="0" width="106" height="26" rx="13" fill="#0d2b18" stroke="#165c2e" stroke-width="1"/>
+    <circle cx="450" cy="13" r="3.5" fill="#00e048"/>
+    <text x="494" y="17" text-anchor="middle" fill="#7df59e">Unofficial</text>
+  </g>
+</svg>
